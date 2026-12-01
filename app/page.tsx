@@ -1,6 +1,5 @@
 // @ts-nocheck
 'use client';
-export const dynamic = 'force-dynamic';
 
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -52,6 +51,7 @@ export default function SalesTrackerApp() {
   const [showAdmin, setShowAdmin] = useState(false);
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
   const [selectedDayOffset, setSelectedDayOffset] = useState(0);
+  const [baseTimestamp, setBaseTimestamp] = useState(0);
 
   // Конструктор встречи (вкладка Отчёт)
   const [selectedMain, setSelectedMain] = useState(null);
@@ -62,7 +62,6 @@ export default function SalesTrackerApp() {
   const [mpPlatform, setMpPlatform] = useState('Android');
   const [mpInstalled, setMpInstalled] = useState(null);
   const [reportSubTab, setReportSubTab] = useState('meetings'); // meetings | summary
-  const [reportPeriod, setReportPeriod] = useState('today'); // today | yesterday | week | month
 
   // Фильтры вкладок Топ и Кросс
   const [topSubTab, setTopSubTab] = useState('plans'); // plans | nominations
@@ -71,6 +70,8 @@ export default function SalesTrackerApp() {
   const [commentDrafts, setCommentDrafts] = useState({});
 
   useEffect(() => {
+    setBaseTimestamp(Date.now());
+
     supabase.auth.getSession().then(({ data: { session: s } }) => {
       setSession(s);
       if (s) loadAllData(s.user.id);
@@ -129,12 +130,13 @@ export default function SalesTrackerApp() {
     setSession(null);
   };
 
-  // Дата выбранного дня
+  // Дата выбранного дня (вычисляется только в браузере)
   const targetDateStr = useMemo(() => {
-    const d = new Date();
+    if (!baseTimestamp) return '';
+    const d = new Date(baseTimestamp);
     d.setDate(d.getDate() + selectedDayOffset);
     return d.toISOString().split('T')[0];
-  }, [selectedDayOffset]);
+  }, [baseTimestamp, selectedDayOffset]);
 
   // Текущий выбранный основной продукт с вариантом
   const activeMainObject = useMemo(() => {
@@ -283,7 +285,6 @@ export default function SalesTrackerApp() {
   };
 
   // Статистика текущего пользователя
-  const todayStr = new Date().toISOString().split('T')[0];
   const myMeetings = useMemo(
     () => meetings.filter((m) => m.user_id === session?.user?.id),
     [meetings, session]
@@ -299,9 +300,10 @@ export default function SalesTrackerApp() {
 
   // Дни недели для календаря
   const weekDays = useMemo(() => {
+    if (!baseTimestamp) return [];
     const names = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
     return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date();
+      const d = new Date(baseTimestamp);
       d.setDate(d.getDate() + i);
       return {
         offset: i,
@@ -310,7 +312,7 @@ export default function SalesTrackerApp() {
         dateStr: d.toISOString().split('T')[0],
       };
     });
-  }, []);
+  }, [baseTimestamp]);
 
   if (loading) {
     return (
@@ -403,7 +405,7 @@ export default function SalesTrackerApp() {
   return (
     <div className="min-h-screen bg-[#F4F5F8] text-gray-900 pb-24">
       <div className="max-w-md mx-auto bg-[#F4F5F8] min-h-screen relative">
-        {/* Верхняя шапка профиля (как на скриншотах) */}
+        {/* Верхняя шапка профиля */}
         <header className="sticky top-0 z-30 bg-white/95 backdrop-blur px-4 py-3 border-b border-gray-100 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-full bg-[#4F46E5] text-white font-bold text-sm flex items-center justify-center">
@@ -479,7 +481,6 @@ export default function SalesTrackerApp() {
         {/* ==================== 1. ВКЛАДКА «ОТЧЁТ» ==================== */}
         {activeTab === 'report' && (
           <main className="p-4 space-y-4">
-            {/* Заработок сегодня + мини-карточки */}
             <div className="flex items-end justify-between">
               <div>
                 <div className="text-xs text-gray-500">Примерный заработок сегодня</div>
@@ -603,7 +604,6 @@ export default function SalesTrackerApp() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {/* Варианты тарифа основного продукта (ТР- / ТР+) */}
                   {selectedMain.variants?.length > 1 && (
                     <div className="flex flex-wrap gap-2">
                       {selectedMain.variants.map((v, idx) => (
@@ -937,7 +937,6 @@ export default function SalesTrackerApp() {
               </div>
             </div>
 
-            {/* Лента объявлений */}
             <div className="space-y-2.5 pt-2">
               <div className="text-xs font-bold text-gray-400 uppercase">
                 Последние публикации
@@ -1043,7 +1042,6 @@ export default function SalesTrackerApp() {
               </div>
             ) : (
               <div className="space-y-3">
-                {/* Фильтр ЛЦ */}
                 <div className="flex gap-1.5 overflow-x-auto pb-1">
                   {['Все ЛЦ', ...new Set(profiles.map((p) => p.lc_name).filter(Boolean))].map(
                     (lc) => (
@@ -1062,7 +1060,6 @@ export default function SalesTrackerApp() {
                   )}
                 </div>
 
-                {/* Карточки номинаций */}
                 <div className="grid grid-cols-2 gap-2.5">
                   {[
                     {
@@ -1216,7 +1213,6 @@ export default function SalesTrackerApp() {
                         ))}
                       </div>
 
-                      {/* Блок УПУЩЕНО */}
                       {m.missed_items?.length > 0 && (
                         <div className="bg-amber-50/70 border border-dashed border-amber-300 rounded-2xl p-3 space-y-1">
                           <div className="text-[10px] font-bold text-amber-600 uppercase">
@@ -1236,7 +1232,6 @@ export default function SalesTrackerApp() {
                         </div>
                       )}
 
-                      {/* Потенциал и итог */}
                       <div className="flex items-center justify-end gap-3 pt-1 border-t border-gray-50">
                         <span className="text-xs text-gray-400">
                           ПОТЕНЦИАЛ{' '}
@@ -1249,7 +1244,6 @@ export default function SalesTrackerApp() {
                         </span>
                       </div>
 
-                      {/* Реакции */}
                       <div className="flex items-center gap-1.5">
                         {['🔥', '👏', '💪'].map((emoji) => (
                           <button
@@ -1262,7 +1256,6 @@ export default function SalesTrackerApp() {
                         ))}
                       </div>
 
-                      {/* Комментарии */}
                       {m.comments?.length > 0 && (
                         <div className="space-y-1 bg-gray-50 rounded-xl p-2.5">
                           {m.comments.map((cm, idx) => (
@@ -1331,7 +1324,6 @@ export default function SalesTrackerApp() {
               </div>
             </div>
 
-            {/* Моя неделя (график смен) */}
             <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
               <div className="flex items-center justify-between">
                 <div className="font-bold text-sm flex items-center gap-1.5">
@@ -1383,7 +1375,6 @@ export default function SalesTrackerApp() {
               </div>
             </div>
 
-            {/* Достижения */}
             <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
               <div className="font-bold text-sm flex items-center gap-1.5">
                 <Award className="w-4 h-4 text-indigo-600" /> Достижения
@@ -1433,7 +1424,6 @@ export default function SalesTrackerApp() {
               </div>
             </div>
 
-            {/* Настройки профиля */}
             <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
               <div className="font-bold text-sm">⚙️ Настройки профиля</div>
 
