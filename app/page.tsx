@@ -130,7 +130,6 @@ export default function SalesTrackerApp() {
     setSession(null);
   };
 
-  // Дата выбранного дня (вычисляется только в браузере)
   const targetDateStr = useMemo(() => {
     if (!baseTimestamp) return '';
     const d = new Date(baseTimestamp);
@@ -138,7 +137,6 @@ export default function SalesTrackerApp() {
     return d.toISOString().split('T')[0];
   }, [baseTimestamp, selectedDayOffset]);
 
-  // Текущий выбранный основной продукт с вариантом
   const activeMainObject = useMemo(() => {
     if (!selectedMain) return null;
     const variant = selectedMain.variants?.[selectedVariantIdx] || {
@@ -156,7 +154,6 @@ export default function SalesTrackerApp() {
     };
   }, [selectedMain, selectedVariantIdx]);
 
-  // Расчёт суммы и упущенной выгоды в реальном времени
   const calcResult = useMemo(() => {
     return calculateMissedAndPotential({
       mainProduct: activeMainObject,
@@ -237,7 +234,6 @@ export default function SalesTrackerApp() {
     await loadAllData(session.user.id);
   };
 
-  // Переключение статуса смены в "Моя неделя"
   const handleToggleShift = async (dateStr) => {
     if (!session) return;
     const existing = shifts.find(
@@ -260,7 +256,6 @@ export default function SalesTrackerApp() {
     await loadAllData(session.user.id);
   };
 
-  // Реакции и комментарии в ленте Кросс
   const handleAddReaction = async (meeting, emoji) => {
     const current = meeting.reactions || {};
     const updated = { ...current, [emoji]: (current[emoji] || 0) + 1 };
@@ -284,7 +279,6 @@ export default function SalesTrackerApp() {
     await loadAllData(session.user.id);
   };
 
-  // Статистика текущего пользователя
   const myMeetings = useMemo(
     () => meetings.filter((m) => m.user_id === session?.user?.id),
     [meetings, session]
@@ -298,7 +292,6 @@ export default function SalesTrackerApp() {
   const avgCheck =
     myTodayMeetings.length > 0 ? Math.round(todaySum / myTodayMeetings.length) : 0;
 
-  // Дни недели для календаря
   const weekDays = useMemo(() => {
     if (!baseTimestamp) return [];
     const names = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
@@ -326,12 +319,12 @@ export default function SalesTrackerApp() {
   if (!session) {
     return (
       <div className="min-h-screen bg-[#F4F5F8] flex items-center justify-center p-4">
-        <div className="bg-white w-full max-w-sm rounded-3xl p-6 shadow-sm space-y-5">
+        <div className="bg-white w-full max-w-md rounded-3xl p-8 shadow-sm space-y-5">
           <div className="text-center space-y-1">
-            <div className="w-12 h-12 rounded-2xl bg-[#4F46E5] text-white font-bold text-lg flex items-center justify-center mx-auto">
+            <div className="w-14 h-14 rounded-2xl bg-[#4F46E5] text-white font-bold text-xl flex items-center justify-center mx-auto">
               SL
             </div>
-            <h1 className="text-xl font-bold text-gray-900 pt-2">Трекер продаж</h1>
+            <h1 className="text-2xl font-bold text-gray-900 pt-2">Трекер продаж</h1>
             <p className="text-xs text-gray-500">Вход в рабочее пространство команды</p>
           </div>
 
@@ -364,7 +357,7 @@ export default function SalesTrackerApp() {
             />
             <button
               type="submit"
-              className="w-full bg-[#4F46E5] text-white font-semibold py-3 rounded-2xl text-sm shadow-sm"
+              className="w-full bg-[#4F46E5] text-white font-semibold py-3.5 rounded-2xl text-sm shadow-sm hover:bg-indigo-700 transition"
             >
               {authMode === 'login' ? 'Войти' : 'Зарегистрироваться'}
             </button>
@@ -402,11 +395,99 @@ export default function SalesTrackerApp() {
       )
     : [];
 
+  const navItems = [
+    { id: 'report', label: 'Отчёт', icon: FileText },
+    { id: 'info', label: 'Инфо', icon: BarChart2 },
+    { id: 'top', label: 'Топ', icon: Trophy },
+    { id: 'cross', label: 'Кросс', icon: Users },
+    { id: 'profile', label: 'Профиль', icon: User },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#F4F5F8] text-gray-900 pb-24">
-      <div className="max-w-md mx-auto bg-[#F4F5F8] min-h-screen relative">
-        {/* Верхняя шапка профиля */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+    <div className="min-h-screen bg-[#F4F5F8] text-gray-900 flex flex-col md:flex-row">
+      {/* ==================== ДЕСКТОПНЫЙ САЙДБАР (ТОЛЬКО ПК >= 768px) ==================== */}
+      <aside className="hidden md:flex md:w-64 lg:w-72 md:flex-col md:fixed md:inset-y-0 bg-white border-r border-gray-200/80 z-30">
+        <div className="p-5 border-b border-gray-100 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-[#4F46E5] text-white font-bold text-base flex items-center justify-center shrink-0">
+            SL
+          </div>
+          <div>
+            <div className="font-extrabold text-base text-gray-900 leading-tight">
+              Трекер продаж
+            </div>
+            <div className="text-xs text-gray-400">{profile?.lc_name || 'Команда'}</div>
+          </div>
+        </div>
+
+        {/* Карточка пользователя в сайдбаре */}
+        <div className="p-4 mx-3 mt-4 rounded-2xl bg-[#F4F5F8] flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-[#4F46E5] text-white font-bold text-sm flex items-center justify-center shrink-0">
+            {getInitials(profile?.full_name)}
+          </div>
+          <div className="min-w-0">
+            <div className="font-bold text-sm text-gray-900 truncate">
+              {profile?.full_name || 'Сотрудник'}
+            </div>
+            <div className="text-xs text-gray-500 truncate">
+              {profile?.position_title || 'Специалист'}
+            </div>
+          </div>
+        </div>
+
+        {/* Навигация ПК */}
+        <nav className="flex-1 px-3 py-4 space-y-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition ${
+                  active
+                    ? 'bg-[#4F46E5] text-white shadow-sm'
+                    : 'text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                <span>{item.label}</span>
+                {item.id === 'info' && posts.length > 0 && (
+                  <span
+                    className={`ml-auto text-xs font-bold px-2 py-0.5 rounded-full ${
+                      active ? 'bg-white text-[#4F46E5]' : 'bg-red-500 text-white'
+                    }`}
+                  >
+                    {posts.length}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Кнопки админки и выхода внизу сайдбара */}
+        <div className="p-4 border-t border-gray-100 space-y-2">
+          {isAdminOrTL && (
+            <button
+              onClick={() => setShowAdmin(true)}
+              className="w-full py-2.5 px-4 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-[#4F46E5] text-xs font-bold flex items-center justify-center gap-2 transition"
+            >
+              <Shield className="w-4 h-4" /> Панель администратора
+            </button>
+          )}
+          <button
+            onClick={handleLogout}
+            className="w-full py-2 px-4 rounded-2xl text-xs font-semibold text-gray-500 hover:text-red-600 hover:bg-red-50 flex items-center justify-center gap-2 transition"
+          >
+            <LogOut className="w-4 h-4" /> Выйти из аккаунта
+          </button>
+        </div>
+      </aside>
+
+      {/* ==================== ОСНОВНАЯ ОБЛАСТЬ КОНТЕНТА ==================== */}
+      <div className="flex-1 md:pl-64 lg:pl-72 pb-24 md:pb-8">
+        {/* Мобильная шапка (скрывается на ПК >= 768px) */}
+        <header className="md:hidden sticky top-0 z-30 bg-white/95 backdrop-blur px-4 py-3 border-b border-gray-100 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-full bg-[#4F46E5] text-white font-bold text-sm flex items-center justify-center">
               {getInitials(profile?.full_name)}
@@ -478,213 +559,291 @@ export default function SalesTrackerApp() {
           </div>
         </header>
 
-        {/* ==================== 1. ВКЛАДКА «ОТЧЁТ» ==================== */}
-        {activeTab === 'report' && (
-          <main className="p-4 space-y-4">
-            <div className="flex items-end justify-between">
-              <div>
-                <div className="text-xs text-gray-500">Примерный заработок сегодня</div>
-                <div className="text-3xl font-extrabold text-[#15803D] tracking-tight">
-                  {todaySum.toLocaleString('ru-RU')} ₽
-                </div>
-              </div>
-              <div className="flex gap-1.5">
-                <div className="bg-white px-2.5 py-1.5 rounded-2xl text-center shadow-sm min-w-[54px]">
-                  <div className="text-[10px] text-gray-400">Встречи</div>
-                  <div className="font-bold text-sm">{myTodayMeetings.length}</div>
-                </div>
-                <div className="bg-white px-2.5 py-1.5 rounded-2xl text-center shadow-sm min-w-[54px]">
-                  <div className="text-[10px] text-gray-400">Ср. чек</div>
-                  <div className="font-bold text-sm">
-                    {avgCheck > 0 ? `${avgCheck}₽` : '—'}
-                  </div>
-                </div>
-                <div className="bg-white px-2.5 py-1.5 rounded-2xl text-center shadow-sm min-w-[54px]">
-                  <div className="text-[10px] text-gray-400">Месяц</div>
-                  <div className="font-bold text-sm">
-                    {Math.round(monthSum / 1000)}к
-                  </div>
-                </div>
-              </div>
-            </div>
+        {/* Верхняя панель на ПК */}
+        <div className="hidden md:flex items-center justify-between bg-white border-b border-gray-100 px-8 py-4 sticky top-0 z-20">
+          <div>
+            <h1 className="text-xl font-extrabold text-gray-900">
+              {navItems.find((n) => n.id === activeTab)?.label}
+            </h1>
+            <p className="text-xs text-gray-400">
+              Рабочая дата: {targetDateStr || 'Сегодня'}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setActiveTab('info')}
+              className="px-4 py-2 rounded-full border border-indigo-200 text-[#4F46E5] text-xs font-semibold hover:bg-indigo-50 transition"
+            >
+              Команда ({profiles.length})
+            </button>
+            {isAdminOrTL && (
+              <button
+                onClick={() => setShowAdmin(true)}
+                className="px-4 py-2 rounded-full bg-[#4F46E5] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:bg-indigo-700 transition"
+              >
+                <Shield className="w-3.5 h-3.5" /> Админ-панель
+              </button>
+            )}
+          </div>
+        </div>
 
-            {/* График на 7 дней */}
-            <div className="bg-white rounded-2xl p-3 shadow-sm space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-gray-700">График на 7 дней</span>
-                <button
-                  onClick={() => setActiveTab('profile')}
-                  className="text-indigo-600 font-semibold"
-                >
-                  подробнее →
-                </button>
-              </div>
-              <div className="grid grid-cols-7 gap-1.5">
-                {weekDays.map((d) => {
-                  const active = d.offset === selectedDayOffset;
-                  return (
+        {/* Контейнер страниц */}
+        <div className="max-w-md md:max-w-6xl mx-auto">
+          {/* ==================== 1. ВКЛАДКА «ОТЧЁТ» ==================== */}
+          {activeTab === 'report' && (
+            <main className="p-4 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* ЛЕВАЯ КОЛОНКА НА ПК: Конструктор встречи */}
+              <div className="lg:col-span-7 space-y-4">
+                {/* Заработок на мобильном (на ПК он в правой колонке) */}
+                <div className="flex md:hidden items-end justify-between">
+                  <div>
+                    <div className="text-xs text-gray-500">Примерный заработок сегодня</div>
+                    <div className="text-3xl font-extrabold text-[#15803D] tracking-tight">
+                      {todaySum.toLocaleString('ru-RU')} ₽
+                    </div>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <div className="bg-white px-2.5 py-1.5 rounded-2xl text-center shadow-sm min-w-[54px]">
+                      <div className="text-[10px] text-gray-400">Встречи</div>
+                      <div className="font-bold text-sm">{myTodayMeetings.length}</div>
+                    </div>
+                    <div className="bg-white px-2.5 py-1.5 rounded-2xl text-center shadow-sm min-w-[54px]">
+                      <div className="text-[10px] text-gray-400">Ср. чек</div>
+                      <div className="font-bold text-sm">
+                        {avgCheck > 0 ? `${avgCheck}₽` : '—'}
+                      </div>
+                    </div>
+                    <div className="bg-white px-2.5 py-1.5 rounded-2xl text-center shadow-sm min-w-[54px]">
+                      <div className="text-[10px] text-gray-400">Месяц</div>
+                      <div className="font-bold text-sm">
+                        {Math.round(monthSum / 1000)}к
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* График на 7 дней */}
+                <div className="bg-white rounded-2xl p-3.5 md:p-4 shadow-sm space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-gray-700">График на 7 дней</span>
                     <button
-                      key={d.dateStr}
-                      onClick={() => setSelectedDayOffset(d.offset)}
-                      className={`py-1.5 rounded-xl flex flex-col items-center border ${
-                        active
-                          ? 'border-indigo-500 bg-indigo-50/60'
-                          : 'border-gray-100 bg-gray-50'
-                      }`}
+                      onClick={() => setActiveTab('profile')}
+                      className="text-indigo-600 font-semibold hover:underline"
                     >
-                      <span className="text-xs font-bold text-gray-800">{d.dayNum}</span>
-                      <span className="text-[10px] text-gray-400">{d.dayName}</span>
-                      <span className="text-xs text-gray-400 mt-0.5">+</span>
+                      подробнее →
                     </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Полоски прогресса конструктора */}
-            <div className="grid grid-cols-6 gap-1.5">
-              {[
-                Boolean(selectedMain),
-                selectedCross.length > 0,
-                selectedServices.length > 0,
-                mpInstalled !== null,
-                false,
-                false,
-              ].map((done, i) => (
-                <div
-                  key={i}
-                  className={`h-1 rounded-full ${
-                    done ? 'bg-emerald-500' : i === 0 ? 'bg-indigo-600' : 'bg-gray-200'
-                  }`}
-                />
-              ))}
-            </div>
-
-            {/* Карточка конструктора встречи */}
-            <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="font-bold text-sm text-gray-900 flex items-center gap-2">
-                  <span>💳 Основной продукт</span>
-                </div>
-                {selectedMain && (
-                  <button
-                    onClick={() => setSelectedMain(null)}
-                    className="flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full text-xs font-semibold"
-                  >
-                    <span>
-                      {selectedMain.name} · {activeMainObject?.variant}
-                    </span>
-                    <span className="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center">
-                      <Check className="w-3 h-3" />
-                    </span>
-                  </button>
-                )}
-              </div>
-
-              {!selectedMain ? (
-                <div className="grid grid-cols-4 gap-2">
-                  {mainProducts.map((item) => {
-                    const basePrice = item.variants?.[0]?.price ?? 0;
-                    const hasMore = (item.variants?.length || 0) > 1;
-                    return (
-                      <button
-                        key={item.id}
-                        onClick={() => handleSelectMain(item)}
-                        className="p-2 rounded-2xl border border-gray-200 hover:border-indigo-400 bg-white flex flex-col items-center justify-center text-center min-h-[64px]"
-                      >
-                        <span className="text-[11px] font-bold text-gray-900 leading-tight">
-                          {item.name}
-                        </span>
-                        <span className="text-[10px] text-gray-500 mt-1">
-                          {basePrice}₽{hasMore ? '+' : ''}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {selectedMain.variants?.length > 1 && (
-                    <div className="flex flex-wrap gap-2">
-                      {selectedMain.variants.map((v, idx) => (
+                  </div>
+                  <div className="grid grid-cols-7 gap-1.5 md:gap-2">
+                    {weekDays.map((d) => {
+                      const active = d.offset === selectedDayOffset;
+                      return (
                         <button
-                          key={idx}
-                          onClick={() => setSelectedVariantIdx(idx)}
-                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border ${
-                            selectedVariantIdx === idx
-                              ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
-                              : 'border-gray-200 text-gray-600'
+                          key={d.dateStr}
+                          onClick={() => setSelectedDayOffset(d.offset)}
+                          className={`py-1.5 md:py-2.5 rounded-xl flex flex-col items-center border transition ${
+                            active
+                              ? 'border-indigo-500 bg-indigo-50/70'
+                              : 'border-gray-100 bg-gray-50 hover:bg-gray-100'
                           }`}
                         >
-                          {v.label} {v.price}₽
+                          <span className="text-xs font-bold text-gray-800">{d.dayNum}</span>
+                          <span className="text-[10px] text-gray-400">{d.dayName}</span>
+                          <span className="text-xs text-gray-400 mt-0.5">+</span>
                         </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Блок Кросс-карты */}
-            {selectedMain?.show_cross && (
-              <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm text-gray-900">💎 Кросс-карты</span>
-                  <span className="text-[11px] text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full font-medium">
-                    необязательно
-                  </span>
-                </div>
-
-                {selectedCross.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedCross.map((c) => (
-                      <button
-                        key={c.id}
-                        onClick={() => toggleCrossProduct(c)}
-                        className="px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-semibold"
-                      >
-                        {c.name} · {c.price}₽ ✕
-                      </button>
-                    ))}
+                      );
+                    })}
                   </div>
-                )}
+                </div>
 
-                {!showCrossPicker ? (
-                  <button
-                    onClick={() => setShowCrossPicker(true)}
-                    className="w-full py-2.5 rounded-2xl border border-dashed border-indigo-300 text-indigo-600 text-xs font-bold flex items-center justify-center gap-1"
-                  >
-                    <Plus className="w-4 h-4" /> Добавить продукт
-                  </button>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-[11px] text-gray-400">
-                      <span>ВЫБЕРИТЕ ПРОДУКТ:</span>
-                      <button
-                        onClick={() => setShowCrossPicker(false)}
-                        className="text-gray-600 font-semibold"
-                      >
-                        Отмена
-                      </button>
+                {/* Полоски прогресса конструктора */}
+                <div className="grid grid-cols-6 gap-1.5">
+                  {[
+                    Boolean(selectedMain),
+                    selectedCross.length > 0,
+                    selectedServices.length > 0,
+                    mpInstalled !== null,
+                    false,
+                    false,
+                  ].map((done, i) => (
+                    <div
+                      key={i}
+                      className={`h-1.5 rounded-full ${
+                        done ? 'bg-emerald-500' : i === 0 ? 'bg-indigo-600' : 'bg-gray-200'
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                {/* Карточка конструктора встречи */}
+                <div className="bg-white rounded-3xl p-4 md:p-5 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="font-bold text-sm md:text-base text-gray-900 flex items-center gap-2">
+                      <span>💳 Основной продукт</span>
                     </div>
-                    <div className="grid grid-cols-4 gap-2">
-                      {availableCross.map((item) => {
-                        const isFocus = isItemFocusForMain(item, selectedMain.name);
-                        const isPicked = selectedCross.some((c) => c.id === item.id);
+                    {selectedMain && (
+                      <button
+                        onClick={() => setSelectedMain(null)}
+                        className="flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full text-xs font-semibold hover:bg-emerald-100"
+                      >
+                        <span>
+                          {selectedMain.name} · {activeMainObject?.variant}
+                        </span>
+                        <span className="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center">
+                          <Check className="w-3 h-3" />
+                        </span>
+                      </button>
+                    )}
+                  </div>
+
+                  {!selectedMain ? (
+                    <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+                      {mainProducts.map((item) => {
+                        const basePrice = item.variants?.[0]?.price ?? 0;
+                        const hasMore = (item.variants?.length || 0) > 1;
                         return (
                           <button
                             key={item.id}
-                            onClick={() => toggleCrossProduct(item)}
-                            className={`p-2 rounded-2xl border text-center min-h-[54px] flex flex-col items-center justify-center ${
+                            onClick={() => handleSelectMain(item)}
+                            className="p-2.5 rounded-2xl border border-gray-200 hover:border-indigo-500 hover:bg-indigo-50/30 bg-white flex flex-col items-center justify-center text-center min-h-[68px] transition"
+                          >
+                            <span className="text-[11px] md:text-xs font-bold text-gray-900 leading-tight">
+                              {item.name}
+                            </span>
+                            <span className="text-[10px] md:text-[11px] text-gray-500 mt-1">
+                              {basePrice}₽{hasMore ? '+' : ''}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {selectedMain.variants?.length > 1 && (
+                        <div className="flex flex-wrap gap-2">
+                          {selectedMain.variants.map((v, idx) => (
+                            <button
+                              key={idx}
+                              onClick={() => setSelectedVariantIdx(idx)}
+                              className={`px-4 py-2 rounded-xl text-xs font-bold border transition ${
+                                selectedVariantIdx === idx
+                                  ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+                                  : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                              }`}
+                            >
+                              {v.label} {v.price}₽
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Блок Кросс-карты */}
+                {selectedMain?.show_cross && (
+                  <div className="bg-white rounded-3xl p-4 md:p-5 shadow-sm space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-sm md:text-base text-gray-900">
+                        💎 Кросс-карты
+                      </span>
+                      <span className="text-[11px] text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full font-medium">
+                        необязательно
+                      </span>
+                    </div>
+
+                    {selectedCross.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedCross.map((c) => (
+                          <button
+                            key={c.id}
+                            onClick={() => toggleCrossProduct(c)}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-semibold"
+                          >
+                            {c.name} · {c.price}₽ ✕
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {!showCrossPicker ? (
+                      <button
+                        onClick={() => setShowCrossPicker(true)}
+                        className="w-full py-2.5 rounded-2xl border border-dashed border-indigo-300 text-indigo-600 text-xs font-bold flex items-center justify-center gap-1 hover:bg-indigo-50/40 transition"
+                      >
+                        <Plus className="w-4 h-4" /> Добавить продукт
+                      </button>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex justify-between text-[11px] text-gray-400">
+                          <span>ВЫБЕРИТЕ ПРОДУКТ:</span>
+                          <button
+                            onClick={() => setShowCrossPicker(false)}
+                            className="text-gray-600 font-semibold"
+                          >
+                            Отмена
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-4 gap-2">
+                          {availableCross.map((item) => {
+                            const isFocus = isItemFocusForMain(item, selectedMain.name);
+                            const isPicked = selectedCross.some((c) => c.id === item.id);
+                            return (
+                              <button
+                                key={item.id}
+                                onClick={() => toggleCrossProduct(item)}
+                                className={`p-2 rounded-2xl border text-center min-h-[56px] flex flex-col items-center justify-center ${
+                                  isPicked
+                                    ? 'border-emerald-500 bg-emerald-50'
+                                    : isFocus
+                                    ? 'border-amber-400 bg-amber-50/30'
+                                    : 'border-gray-200 hover:bg-gray-50'
+                                }`}
+                              >
+                                <span className="text-[11px] font-bold text-gray-900 leading-tight">
+                                  {item.name}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Блок Услуги */}
+                {selectedMain?.show_services && (
+                  <div className="bg-white rounded-3xl p-4 md:p-5 shadow-sm space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-sm md:text-base text-gray-900">
+                        ⚙️ Услуги
+                      </span>
+                      <span className="text-[11px] text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full font-medium">
+                        необязательно
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                      {availableServices.map((srv) => {
+                        const isFocus = isItemFocusForMain(srv, selectedMain.name);
+                        const isPicked = selectedServices.some((s) => s.id === srv.id);
+                        const price = srv.variants?.[0]?.price ?? 0;
+                        return (
+                          <button
+                            key={srv.id}
+                            onClick={() => toggleService(srv)}
+                            className={`p-2.5 rounded-2xl border text-left flex flex-col justify-between min-h-[64px] transition ${
                               isPicked
                                 ? 'border-emerald-500 bg-emerald-50'
                                 : isFocus
-                                ? 'border-amber-400 bg-amber-50/30'
-                                : 'border-gray-200'
+                                ? 'border-amber-400 bg-white hover:bg-amber-50/20'
+                                : 'border-gray-200 bg-white hover:bg-gray-50'
                             }`}
                           >
                             <span className="text-[11px] font-bold text-gray-900 leading-tight">
-                              {item.name}
+                              {srv.name}
+                            </span>
+                            <span className="text-[10px] text-gray-500 mt-1">
+                              {price === 0 ? 'бесплатно' : `${price}₽`}
                             </span>
                           </button>
                         );
@@ -692,805 +851,815 @@ export default function SalesTrackerApp() {
                     </div>
                   </div>
                 )}
-              </div>
-            )}
 
-            {/* Блок Услуги */}
-            {selectedMain?.show_services && (
-              <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm text-gray-900">⚙️ Услуги</span>
-                  <span className="text-[11px] text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full font-medium">
-                    необязательно
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {availableServices.map((srv) => {
-                    const isFocus = isItemFocusForMain(srv, selectedMain.name);
-                    const isPicked = selectedServices.some((s) => s.id === srv.id);
-                    const price = srv.variants?.[0]?.price ?? 0;
-                    return (
-                      <button
-                        key={srv.id}
-                        onClick={() => toggleService(srv)}
-                        className={`p-2.5 rounded-2xl border text-left flex flex-col justify-between min-h-[62px] ${
-                          isPicked
-                            ? 'border-emerald-500 bg-emerald-50'
-                            : isFocus
-                            ? 'border-amber-400 bg-white'
-                            : 'border-gray-200 bg-white'
-                        }`}
-                      >
-                        <span className="text-[11px] font-bold text-gray-900 leading-tight">
-                          {srv.name}
-                        </span>
-                        <span className="text-[10px] text-gray-500 mt-1">
-                          {price === 0 ? 'бесплатно' : `${price}₽`}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Блок МП (Android / iOS) */}
-            {selectedMain?.show_mp && (
-              <div className="bg-white rounded-3xl p-4 shadow-sm space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm text-gray-900">📱 МП</span>
-                  <div className="flex bg-gray-100 rounded-xl p-0.5 text-xs font-semibold">
-                    {['Android', 'iOS'].map((os) => (
-                      <button
-                        key={os}
-                        onClick={() => setMpPlatform(os)}
-                        className={`px-4 py-1 rounded-lg ${
-                          mpPlatform === os ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500'
-                        }`}
-                      >
-                        {os}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={() => setMpInstalled(true)}
-                    className={`py-2 rounded-xl text-xs font-semibold border ${
-                      mpInstalled === true
-                        ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
-                        : 'bg-gray-50 border-gray-200 text-gray-700'
-                    }`}
-                  >
-                    Установил
-                  </button>
-                  <button
-                    onClick={() => setMpInstalled(false)}
-                    className={`py-2 rounded-xl text-xs font-semibold border ${
-                      mpInstalled === false
-                        ? 'bg-amber-50 border-amber-500 text-amber-700'
-                        : 'bg-gray-50 border-gray-200 text-gray-700'
-                    }`}
-                  >
-                    Не установил
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Подсказка УПУЩЕНО при заполнении */}
-            {selectedMain && calcResult.missed.length > 0 && (
-              <div className="bg-amber-50/70 border border-dashed border-amber-300 rounded-2xl p-3 space-y-1">
-                <div className="text-[11px] font-bold text-amber-700 uppercase">Упущено</div>
-                {calcResult.missed.slice(0, 4).map((m, idx) => (
-                  <div key={idx} className="flex justify-between text-xs text-gray-700">
-                    <span>
-                      <strong>{m.name}</strong> · не оформили
-                    </span>
-                    <span className="text-amber-600 font-semibold">+{m.price} ₽</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Итоговая сумма и кнопка сохранения */}
-            <div className="space-y-2.5 pt-1">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-sm text-gray-500">Сумма:</span>
-                <span className="text-2xl font-extrabold text-[#15803D]">
-                  {calcResult.total.toLocaleString('ru-RU')} ₽
-                </span>
-              </div>
-
-              <button
-                onClick={handleSaveMeeting}
-                disabled={
-                  !selectedMain || (selectedMain.show_mp && mpInstalled === null)
-                }
-                className={`w-full py-3.5 rounded-2xl font-bold text-sm transition ${
-                  !selectedMain || (selectedMain.show_mp && mpInstalled === null)
-                    ? 'bg-gray-200 text-gray-500'
-                    : 'bg-[#4F46E5] text-white shadow-md'
-                }`}
-              >
-                {!selectedMain
-                  ? 'Выберите продукт'
-                  : selectedMain.show_mp && mpInstalled === null
-                  ? 'Отметьте установку МП'
-                  : 'Сохранить встречу'}
-              </button>
-            </div>
-
-            {/* Сегодняшние встречи */}
-            <div className="pt-2 space-y-3">
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">
-                📋 Сегодняшние встречи
-              </div>
-
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setReportSubTab('meetings')}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold border ${
-                    reportSubTab === 'meetings'
-                      ? 'border-indigo-500 text-indigo-600 bg-indigo-50/50'
-                      : 'border-gray-200 bg-white text-gray-600'
-                  }`}
-                >
-                  Встречи
-                </button>
-                <button
-                  onClick={() => setReportSubTab('summary')}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold border ${
-                    reportSubTab === 'summary'
-                      ? 'border-indigo-500 text-indigo-600 bg-indigo-50/50'
-                      : 'border-gray-200 bg-white text-gray-600'
-                  }`}
-                >
-                  Итоги дня
-                </button>
-              </div>
-
-              {reportSubTab === 'summary' ? (
-                <div className="bg-white rounded-2xl p-4 shadow-sm space-y-1.5 text-xs">
-                  <div className="font-bold text-sm text-gray-900">
-                    Итоги за {targetDateStr}
-                  </div>
-                  <div>Проведено встреч: {myTodayMeetings.length}</div>
-                  <div>Заработок за день: {todaySum} ₽</div>
-                  <div>
-                    Потенциал (с учётом упущенного):{' '}
-                    {myTodayMeetings.reduce((a, m) => a + Number(m.potential_amount || 0), 0)} ₽
-                  </div>
-                </div>
-              ) : myTodayMeetings.length === 0 ? (
-                <div className="text-center text-gray-400 text-sm py-8">
-                  Встреч пока нет
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {myTodayMeetings.map((m) => (
-                    <div
-                      key={m.id}
-                      className="bg-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between"
-                    >
-                      <div>
-                        <div className="font-bold text-sm text-gray-900">
-                          {m.main_product?.name} ({m.main_product?.variant})
-                        </div>
-                        {m.cross_products?.length > 0 && (
-                          <div className="text-xs text-gray-500">
-                            + {m.cross_products.map((c) => c.name).join(', ')}
-                          </div>
-                        )}
-                      </div>
-                      <div className="font-extrabold text-emerald-700 text-base">
-                        {m.total_amount} ₽
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </main>
-        )}
-
-        {/* ==================== 2. ВКЛАДКА «ИНФО» ==================== */}
-        {activeTab === 'info' && (
-          <main className="p-4 space-y-4">
-            <div className="flex items-center justify-between">
-              <h1 className="text-xl font-bold">Чаты</h1>
-              {isAdminOrTL && (
-                <button
-                  onClick={() => setShowAdmin(true)}
-                  className="px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-600 text-xs font-semibold"
-                >
-                  + Пост
-                </button>
-              )}
-            </div>
-
-            <div className="space-y-3">
-              <div className="bg-white rounded-2xl p-3.5 shadow-sm flex items-center gap-3">
-                <div className="w-11 h-11 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center">
-                  <Megaphone className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="font-bold text-sm">Канал команды</div>
-                  <div className="text-xs text-gray-500">
-                    Посты и итоги от руководителя
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-2xl p-3.5 shadow-sm flex items-center gap-3">
-                <div className="w-11 h-11 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center">
-                  <Users className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="font-bold text-sm">
-                    Команда {profile?.full_name || 'ЛЦ'}
-                  </div>
-                  <div className="text-xs text-gray-500">
-                    Участников: {profiles.length}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-2.5 pt-2">
-              <div className="text-xs font-bold text-gray-400 uppercase">
-                Последние публикации
-              </div>
-              {posts.length === 0 ? (
-                <div className="bg-white rounded-2xl p-6 text-center text-xs text-gray-400">
-                  Сообщений пока нет
-                </div>
-              ) : (
-                posts.map((p) => (
-                  <div key={p.id} className="bg-white rounded-2xl p-4 shadow-sm space-y-1">
-                    <div className="text-[11px] text-indigo-600 font-semibold">
-                      {p.channel}
-                    </div>
-                    <div className="font-bold text-sm text-gray-900">{p.title}</div>
-                    <p className="text-xs text-gray-600 whitespace-pre-line">{p.body}</p>
-                  </div>
-                ))
-              )}
-            </div>
-          </main>
-        )}
-
-        {/* ==================== 3. ВКЛАДКА «ТОП» ==================== */}
-        {activeTab === 'top' && (
-          <main className="p-4 space-y-4">
-            <div className="bg-white p-1 rounded-2xl grid grid-cols-2 shadow-sm">
-              <button
-                onClick={() => setTopSubTab('plans')}
-                className={`py-2 rounded-xl text-xs font-bold ${
-                  topSubTab === 'plans' ? 'bg-indigo-50 text-indigo-600' : 'text-gray-500'
-                }`}
-              >
-                Планы
-              </button>
-              <button
-                onClick={() => setTopSubTab('nominations')}
-                className={`py-2 rounded-xl text-xs font-bold ${
-                  topSubTab === 'nominations'
-                    ? 'bg-indigo-50 text-indigo-600'
-                    : 'text-gray-500'
-                }`}
-              >
-                Номинации
-              </button>
-            </div>
-
-            {topSubTab === 'plans' ? (
-              <div className="space-y-3">
-                <div>
-                  <h2 className="text-lg font-bold">Рейтинг по планам</h2>
-                  <p className="text-xs text-gray-500">
-                    Максимум 27 · минимум -27 баллов
-                  </p>
-                </div>
-
-                {profiles.map((emp, idx) => {
-                  const empMeetings = meetings.filter((m) => m.user_id === emp.id);
-                  const empSum = empMeetings.reduce(
-                    (a, m) => a + Number(m.total_amount || 0),
-                    0
-                  );
-                  const empPoints = shifts
-                    .filter((s) => s.user_id === emp.id)
-                    .reduce((a, s) => a + Number(s.plan_points || 0), 0);
-                  const canSeeSum = !emp.hide_earnings || isAdminOrTL || emp.id === profile?.id;
-
-                  return (
-                    <div
-                      key={emp.id}
-                      className="bg-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 font-bold text-xs flex items-center justify-center">
-                          {idx + 1}
-                        </div>
-                        <div className="w-10 h-10 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center">
-                          {getInitials(emp.full_name)}
-                        </div>
-                        <div>
-                          <div className="font-bold text-sm text-gray-900">
-                            {emp.full_name}
-                          </div>
-                          <div className="text-xs text-gray-500 mt-0.5">
-                            {empMeetings.length} встр. ·{' '}
-                            {canSeeSum ? `${empSum.toLocaleString('ru-RU')} ₽` : 'скрыто'}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div
-                          className={`font-extrabold text-lg ${
-                            empPoints >= 0 ? 'text-emerald-600' : 'text-red-500'
-                          }`}
-                        >
-                          {empPoints}
-                        </div>
-                        <div className="text-[10px] text-gray-400">из 27</div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="flex gap-1.5 overflow-x-auto pb-1">
-                  {['Все ЛЦ', ...new Set(profiles.map((p) => p.lc_name).filter(Boolean))].map(
-                    (lc) => (
-                      <button
-                        key={lc}
-                        onClick={() => setSelectedLC(lc)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap ${
-                          selectedLC === lc
-                            ? 'bg-indigo-600 text-white'
-                            : 'bg-white text-gray-600'
-                        }`}
-                      >
-                        {lc}
-                      </button>
-                    )
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  {[
-                    {
-                      title: 'Золотая смена',
-                      desc: 'Максимальный заработок',
-                      color: 'bg-amber-50/70',
-                      badge: 'bg-amber-100 text-amber-800',
-                      metric: (u) =>
-                        meetings
-                          .filter((m) => m.user_id === u.id)
-                          .reduce((a, m) => a + Number(m.total_amount || 0), 0),
-                      suffix: ' ₽',
-                    },
-                    {
-                      title: 'Спидстер',
-                      desc: 'Больше всего встреч',
-                      color: 'bg-sky-50/70',
-                      badge: 'bg-sky-100 text-sky-800',
-                      metric: (u) => meetings.filter((m) => m.user_id === u.id).length,
-                      suffix: ' встр.',
-                    },
-                    {
-                      title: 'Лимит-мастер',
-                      desc: 'Кредитные лимиты',
-                      color: 'bg-purple-50/70',
-                      badge: 'bg-purple-100 text-purple-800',
-                      metric: (u) =>
-                        meetings
-                          .filter((m) => m.user_id === u.id)
-                          .filter((m) =>
-                            m.cross_products?.some((c) => c.name === 'Кредитный лимит')
-                          ).length,
-                      suffix: ' шт.',
-                    },
-                    {
-                      title: 'Машина продаж',
-                      desc: 'Лучшая одиночная встреча',
-                      color: 'bg-rose-50/70',
-                      badge: 'bg-rose-100 text-rose-800',
-                      metric: (u) =>
-                        Math.max(
-                          0,
-                          ...meetings
-                            .filter((m) => m.user_id === u.id)
-                            .map((m) => Number(m.total_amount || 0))
-                        ),
-                      suffix: ' ₽',
-                    },
-                  ].map((nom, idx) => {
-                    const ranked = profiles
-                      .filter((p) => selectedLC === 'Все ЛЦ' || p.lc_name === selectedLC)
-                      .map((u) => ({ user: u, val: nom.metric(u) }))
-                      .sort((a, b) => b.val - a.val);
-                    const leader = ranked[0];
-
-                    return (
-                      <div
-                        key={idx}
-                        className={`${nom.color} rounded-2xl p-3 border border-white shadow-sm space-y-2`}
-                      >
-                        <div>
-                          <div className="text-[11px] text-gray-500">{nom.title}</div>
-                          <div className="font-bold text-sm text-gray-900 truncate">
-                            {leader?.user?.full_name || '—'}
-                          </div>
-                          <div className="text-[10px] text-gray-400">{nom.desc}</div>
-                        </div>
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded-lg text-xs font-extrabold ${nom.badge}`}
-                        >
-                          {(leader?.val || 0).toLocaleString('ru-RU')}
-                          {nom.suffix}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </main>
-        )}
-
-        {/* ==================== 4. ВКЛАДКА «КРОСС» ==================== */}
-        {activeTab === 'cross' && (
-          <main className="p-4 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-gray-600 uppercase">
-                📋 Кросс-продажи
-              </h2>
-              <select
-                value={crossEmployeeFilter}
-                onChange={(e) => setCrossEmployeeFilter(e.target.value)}
-                className="bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold"
-              >
-                <option value="ALL">Все сотрудники</option>
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.full_name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-3">
-              {meetings
-                .filter(
-                  (m) =>
-                    crossEmployeeFilter === 'ALL' || m.user_id === crossEmployeeFilter
-                )
-                .map((m) => {
-                  const author = profiles.find((p) => p.id === m.user_id);
-                  return (
-                    <div
-                      key={m.id}
-                      className="bg-white rounded-3xl p-4 shadow-sm space-y-3"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">
-                            {getInitials(author?.full_name)}
-                          </div>
-                          <div>
-                            <div className="font-bold text-sm text-emerald-700">
-                              {author?.full_name || 'Сотрудник'}
-                            </div>
-                            <div className="text-[10px] text-gray-400">
-                              {m.meeting_date}
-                            </div>
-                          </div>
-                        </div>
-                        <span className="px-2 py-0.5 rounded-md bg-gray-800 text-white text-[10px] font-bold">
-                          BASE
-                        </span>
-                      </div>
-
-                      <div className="space-y-1 text-sm">
-                        <div className="font-bold text-gray-900">
-                          {m.main_product?.name} {m.main_product?.variant}
-                        </div>
-                        {m.cross_products?.map((c, idx) => (
-                          <div key={idx} className="text-xs text-gray-700">
-                            <span className="text-gray-400 mr-1.5">0{idx + 1}</span>
-                            {c.name}
-                          </div>
-                        ))}
-                        {m.services?.map((s, idx) => (
-                          <div key={idx} className="text-xs text-gray-700">
-                            <span className="text-gray-400 mr-1.5">•</span>
-                            {s.name}
-                          </div>
-                        ))}
-                      </div>
-
-                      {m.missed_items?.length > 0 && (
-                        <div className="bg-amber-50/70 border border-dashed border-amber-300 rounded-2xl p-3 space-y-1">
-                          <div className="text-[10px] font-bold text-amber-600 uppercase">
-                            Упущено
-                          </div>
-                          {m.missed_items.map((miss, idx) => (
-                            <div
-                              key={idx}
-                              className="flex justify-between text-xs text-gray-700"
-                            >
-                              <span>{miss.name}</span>
-                              <span className="text-amber-600 font-bold">
-                                +{miss.price} ₽
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-end gap-3 pt-1 border-t border-gray-50">
-                        <span className="text-xs text-gray-400">
-                          ПОТЕНЦИАЛ{' '}
-                          <strong className="text-amber-500">
-                            ~{m.potential_amount} ₽
-                          </strong>
-                        </span>
-                        <span className="text-xl font-extrabold text-emerald-700">
-                          {m.total_amount} ₽
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        {['🔥', '👏', '💪'].map((emoji) => (
+                {/* Блок МП (Android / iOS) */}
+                {selectedMain?.show_mp && (
+                  <div className="bg-white rounded-3xl p-4 md:p-5 shadow-sm space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-sm md:text-base text-gray-900">📱 МП</span>
+                      <div className="flex bg-gray-100 rounded-xl p-0.5 text-xs font-semibold">
+                        {['Android', 'iOS'].map((os) => (
                           <button
-                            key={emoji}
-                            onClick={() => handleAddReaction(m, emoji)}
-                            className="px-2.5 py-1 rounded-full bg-gray-50 border border-gray-200 text-xs"
+                            key={os}
+                            onClick={() => setMpPlatform(os)}
+                            className={`px-4 py-1 rounded-lg ${
+                              mpPlatform === os ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500'
+                            }`}
                           >
-                            {emoji} {m.reactions?.[emoji] || ''}
+                            {os}
                           </button>
                         ))}
                       </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        onClick={() => setMpInstalled(true)}
+                        className={`py-2.5 rounded-xl text-xs font-semibold border ${
+                          mpInstalled === true
+                            ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
+                            : 'bg-gray-50 border-gray-200 text-gray-700'
+                        }`}
+                      >
+                        Установил
+                      </button>
+                      <button
+                        onClick={() => setMpInstalled(false)}
+                        className={`py-2.5 rounded-xl text-xs font-semibold border ${
+                          mpInstalled === false
+                            ? 'bg-amber-50 border-amber-500 text-amber-700'
+                            : 'bg-gray-50 border-gray-200 text-gray-700'
+                        }`}
+                      >
+                        Не установил
+                      </button>
+                    </div>
+                  </div>
+                )}
 
-                      {m.comments?.length > 0 && (
-                        <div className="space-y-1 bg-gray-50 rounded-xl p-2.5">
-                          {m.comments.map((cm, idx) => (
-                            <div key={idx} className="text-xs">
-                              <strong className="text-gray-800">{cm.author}:</strong>{' '}
-                              <span className="text-gray-600">{cm.text}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                {/* Подсказка УПУЩЕНО при заполнении */}
+                {selectedMain && calcResult.missed.length > 0 && (
+                  <div className="bg-amber-50/70 border border-dashed border-amber-300 rounded-2xl p-3.5 space-y-1">
+                    <div className="text-[11px] font-bold text-amber-700 uppercase">Упущено</div>
+                    {calcResult.missed.slice(0, 4).map((m, idx) => (
+                      <div key={idx} className="flex justify-between text-xs text-gray-700">
+                        <span>
+                          <strong>{m.name}</strong> · не оформили
+                        </span>
+                        <span className="text-amber-600 font-semibold">+{m.price} ₽</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
-                      <div className="flex gap-1.5">
-                        <input
-                          type="text"
-                          placeholder="Сообщение..."
-                          value={commentDrafts[m.id] || ''}
-                          onChange={(e) =>
-                            setCommentDrafts((prev) => ({
-                              ...prev,
-                              [m.id]: e.target.value,
-                            }))
-                          }
-                          className="flex-1 bg-gray-100 rounded-full px-3.5 py-1.5 text-xs"
-                        />
-                        <button
-                          onClick={() => handleAddComment(m)}
-                          className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-indigo-600"
-                        >
-                          <Send className="w-3.5 h-3.5" />
-                        </button>
+                {/* Итоговая сумма и кнопка сохранения */}
+                <div className="bg-white md:p-5 md:rounded-3xl md:shadow-sm space-y-2.5 pt-1">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-sm text-gray-500">Сумма встречи:</span>
+                    <span className="text-2xl font-extrabold text-[#15803D]">
+                      {calcResult.total.toLocaleString('ru-RU')} ₽
+                    </span>
+                  </div>
+
+                  <button
+                    onClick={handleSaveMeeting}
+                    disabled={
+                      !selectedMain || (selectedMain.show_mp && mpInstalled === null)
+                    }
+                    className={`w-full py-3.5 rounded-2xl font-bold text-sm transition ${
+                      !selectedMain || (selectedMain.show_mp && mpInstalled === null)
+                        ? 'bg-gray-200 text-gray-500'
+                        : 'bg-[#4F46E5] text-white shadow-md hover:bg-indigo-700'
+                    }`}
+                  >
+                    {!selectedMain
+                      ? 'Выберите продукт'
+                      : selectedMain.show_mp && mpInstalled === null
+                      ? 'Отметьте установку МП'
+                      : 'Сохранить встречу'}
+                  </button>
+                </div>
+              </div>
+
+              {/* ПРАВАЯ КОЛОНКА НА ПК: Сводка заработка и Сегодняшние встречи */}
+              <div className="lg:col-span-5 space-y-4">
+                {/* Виджет заработка на ПК */}
+                <div className="hidden md:block bg-white rounded-3xl p-5 shadow-sm space-y-4">
+                  <div>
+                    <div className="text-xs text-gray-500">Примерный заработок сегодня</div>
+                    <div className="text-4xl font-extrabold text-[#15803D] tracking-tight mt-0.5">
+                      {todaySum.toLocaleString('ru-RU')} ₽
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-gray-100">
+                    <div className="bg-[#F4F5F8] p-3 rounded-2xl text-center">
+                      <div className="text-[11px] text-gray-400">Встречи</div>
+                      <div className="font-extrabold text-base mt-0.5">
+                        {myTodayMeetings.length}
                       </div>
                     </div>
-                  );
-                })}
-            </div>
-          </main>
-        )}
-
-        {/* ==================== 5. ВКЛАДКА «ПРОФИЛЬ» ==================== */}
-        {activeTab === 'profile' && (
-          <main className="p-4 space-y-4">
-            <div className="bg-white rounded-3xl p-5 shadow-sm space-y-3">
-              <div className="w-16 h-16 rounded-full bg-indigo-600 text-white font-bold text-xl flex items-center justify-center">
-                {getInitials(profile?.full_name)}
-              </div>
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">{profile?.full_name}</h2>
-                <p className="text-xs text-gray-500">
-                  {profile?.position_title} · {profile?.lc_name}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-gray-100 text-center">
-                <div>
-                  <div className="text-xs text-gray-400">Заработок</div>
-                  <div className="font-extrabold text-lg text-gray-900">
-                    {monthSum.toLocaleString('ru-RU')} ₽
+                    <div className="bg-[#F4F5F8] p-3 rounded-2xl text-center">
+                      <div className="text-[11px] text-gray-400">Ср. чек</div>
+                      <div className="font-extrabold text-base mt-0.5">
+                        {avgCheck > 0 ? `${avgCheck}₽` : '—'}
+                      </div>
+                    </div>
+                    <div className="bg-[#F4F5F8] p-3 rounded-2xl text-center">
+                      <div className="text-[11px] text-gray-400">Месяц</div>
+                      <div className="font-extrabold text-base mt-0.5">
+                        {Math.round(monthSum / 1000)}к
+                      </div>
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <div className="text-xs text-gray-400">Встречи</div>
-                  <div className="font-extrabold text-lg text-gray-900">
-                    {myMeetings.length}
-                  </div>
-                </div>
-              </div>
-            </div>
 
-            <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="font-bold text-sm flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-indigo-600" /> Моя неделя
-                </div>
-                <span className="text-[11px] text-amber-600 font-semibold">
-                  нажмите на день
-                </span>
-              </div>
-
-              <div className="grid grid-cols-7 gap-1.5">
-                {weekDays.map((d) => {
-                  const sh = shifts.find(
-                    (s) => s.user_id === session.user.id && s.shift_date === d.dateStr
-                  );
-                  const st = sh?.status || 'empty';
-                  return (
-                    <button
-                      key={d.dateStr}
-                      onClick={() => handleToggleShift(d.dateStr)}
-                      className={`py-2 rounded-xl border flex flex-col items-center ${
-                        st === 'worked'
-                          ? 'border-emerald-500 bg-emerald-50'
-                          : st === 'scheduled'
-                          ? 'border-indigo-500 bg-indigo-50'
-                          : 'border-dashed border-amber-300 bg-amber-50/40'
-                      }`}
-                    >
-                      <span className="text-[10px] text-gray-400">{d.dayName}</span>
-                      <span className="text-xs font-bold">{d.dayNum}</span>
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full mt-1 ${
-                          st === 'worked'
-                            ? 'bg-emerald-500'
-                            : st === 'scheduled'
-                            ? 'bg-indigo-500'
-                            : 'bg-amber-400'
+                {/* Сегодняшние встречи */}
+                <div className="bg-white md:rounded-3xl md:p-5 md:shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      📋 Сегодняшние встречи
+                    </div>
+                    <div className="flex gap-1.5">
+                      <button
+                        onClick={() => setReportSubTab('meetings')}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold border ${
+                          reportSubTab === 'meetings'
+                            ? 'border-indigo-500 text-indigo-600 bg-indigo-50/50'
+                            : 'border-gray-200 bg-white text-gray-600'
                         }`}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex justify-center gap-4 text-[10px] text-gray-500">
-                <span>🟢 отработано</span>
-                <span>🟣 смена</span>
-                <span>🟠 не заполнено</span>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
-              <div className="font-bold text-sm flex items-center gap-1.5">
-                <Award className="w-4 h-4 text-indigo-600" /> Достижения
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {[
-                  {
-                    name: 'Брокер',
-                    desc: 'Брокерские счета',
-                    cur: myMeetings.filter((m) =>
-                      m.services?.some((s) => s.name.includes('БС'))
-                    ).length,
-                    goal: 10,
-                  },
-                  {
-                    name: 'Лимит',
-                    desc: 'Кредитные лимиты',
-                    cur: myMeetings.filter((m) =>
-                      m.cross_products?.some((c) => c.name === 'Кредитный лимит')
-                    ).length,
-                    goal: 10,
-                  },
-                  {
-                    name: 'Розыскник',
-                    desc: 'Розыск авто',
-                    cur: myMeetings.filter((m) => m.main_product?.name === 'Розыск Авто')
-                      .length,
-                    goal: 1,
-                  },
-                  {
-                    name: 'Нянька',
-                    desc: 'Кросс детских',
-                    cur: myMeetings.filter((m) =>
-                      m.cross_products?.some((c) => c.name.includes('детская'))
-                    ).length,
-                    goal: 5,
-                  },
-                ].map((ach, idx) => (
-                  <div key={idx} className="bg-gray-50 rounded-2xl p-3 space-y-1.5">
-                    <div className="text-[10px] text-gray-400">{ach.desc}</div>
-                    <div className="font-bold text-sm">{ach.name}</div>
-                    <div className="text-xs text-gray-600">
-                      <strong>{ach.cur}</strong> из {ach.goal} до бронзы
+                      >
+                        Встречи
+                      </button>
+                      <button
+                        onClick={() => setReportSubTab('summary')}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold border ${
+                          reportSubTab === 'summary'
+                            ? 'border-indigo-500 text-indigo-600 bg-indigo-50/50'
+                            : 'border-gray-200 bg-white text-gray-600'
+                        }`}
+                      >
+                        Итоги дня
+                      </button>
                     </div>
                   </div>
-                ))}
+
+                  {reportSubTab === 'summary' ? (
+                    <div className="bg-[#F4F5F8] rounded-2xl p-4 space-y-1.5 text-xs">
+                      <div className="font-bold text-sm text-gray-900">
+                        Итоги за {targetDateStr}
+                      </div>
+                      <div>Проведено встреч: {myTodayMeetings.length}</div>
+                      <div>Заработок за день: {todaySum} ₽</div>
+                      <div>
+                        Потенциал (с учётом упущенного):{' '}
+                        {myTodayMeetings.reduce(
+                          (a, m) => a + Number(m.potential_amount || 0),
+                          0
+                        )}{' '}
+                        ₽
+                      </div>
+                    </div>
+                  ) : myTodayMeetings.length === 0 ? (
+                    <div className="text-center text-gray-400 text-sm py-8">
+                      Встреч пока нет
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {myTodayMeetings.map((m) => (
+                        <div
+                          key={m.id}
+                          className="bg-white md:bg-[#F4F5F8] rounded-2xl p-3.5 shadow-sm md:shadow-none flex items-center justify-between"
+                        >
+                          <div>
+                            <div className="font-bold text-sm text-gray-900">
+                              {m.main_product?.name} ({m.main_product?.variant})
+                            </div>
+                            {m.cross_products?.length > 0 && (
+                              <div className="text-xs text-gray-500">
+                                + {m.cross_products.map((c) => c.name).join(', ')}
+                              </div>
+                            )}
+                          </div>
+                          <div className="font-extrabold text-emerald-700 text-base">
+                            {m.total_amount} ₽
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            </main>
+          )}
 
-            <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
-              <div className="font-bold text-sm">⚙️ Настройки профиля</div>
+          {/* ==================== 2. ВКЛАДКА «ИНФО» ==================== */}
+          {activeTab === 'info' && (
+            <main className="p-4 md:p-8 space-y-5">
+              <div className="flex items-center justify-between">
+                <h1 className="text-xl font-bold md:hidden">Чаты</h1>
+                {isAdminOrTL && (
+                  <button
+                    onClick={() => setShowAdmin(true)}
+                    className="px-4 py-2 rounded-full bg-indigo-50 text-indigo-600 text-xs font-semibold hover:bg-indigo-100"
+                  >
+                    + Опубликовать пост
+                  </button>
+                )}
+              </div>
 
-              <div className="flex items-center justify-between py-1">
-                <div className="flex items-center gap-2.5">
-                  <MapPin className="w-4 h-4 text-gray-400" />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="bg-white rounded-2xl p-4 shadow-sm flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                    <Megaphone className="w-5 h-5" />
+                  </div>
                   <div>
-                    <div className="text-xs font-bold">Ближайшее метро</div>
-                    <div className="text-[11px] text-gray-400">
-                      {profile?.metro || 'Не указано'}
+                    <div className="font-bold text-sm">Канал команды</div>
+                    <div className="text-xs text-gray-500">
+                      Посты и итоги от руководителя
                     </div>
                   </div>
                 </div>
+
+                <div className="bg-white rounded-2xl p-4 shadow-sm flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                    <Users className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-sm">
+                      Команда {profile?.full_name || 'ЛЦ'}
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      Участников: {profiles.length}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-3 pt-2">
+                <div className="text-xs font-bold text-gray-400 uppercase">
+                  Последние публикации
+                </div>
+                {posts.length === 0 ? (
+                  <div className="bg-white rounded-2xl p-8 text-center text-xs text-gray-400">
+                    Сообщений пока нет
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {posts.map((p) => (
+                      <div key={p.id} className="bg-white rounded-2xl p-5 shadow-sm space-y-1.5">
+                        <div className="text-[11px] text-indigo-600 font-semibold">
+                          {p.channel}
+                        </div>
+                        <div className="font-bold text-base text-gray-900">{p.title}</div>
+                        <p className="text-xs text-gray-600 whitespace-pre-line leading-relaxed">
+                          {p.body}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </main>
+          )}
+
+          {/* ==================== 3. ВКЛАДКА «ТОП» ==================== */}
+          {activeTab === 'top' && (
+            <main className="p-4 md:p-8 space-y-5">
+              <div className="bg-white p-1.5 rounded-2xl grid grid-cols-2 max-w-md shadow-sm">
                 <button
-                  onClick={async () => {
-                    const m = prompt('Укажите станцию метро:', profile?.metro || '');
-                    if (m !== null) {
-                      await supabase
-                        .from('profiles')
-                        .update({ metro: m })
-                        .eq('id', session.user.id);
-                      await loadAllData(session.user.id);
-                    }
-                  }}
-                  className="text-xs text-indigo-600 font-semibold"
+                  onClick={() => setTopSubTab('plans')}
+                  className={`py-2 rounded-xl text-xs font-bold ${
+                    topSubTab === 'plans' ? 'bg-indigo-50 text-indigo-600' : 'text-gray-500'
+                  }`}
                 >
-                  Изменить
+                  Планы
+                </button>
+                <button
+                  onClick={() => setTopSubTab('nominations')}
+                  className={`py-2 rounded-xl text-xs font-bold ${
+                    topSubTab === 'nominations'
+                      ? 'bg-indigo-50 text-indigo-600'
+                      : 'text-gray-500'
+                  }`}
+                >
+                  Номинации
                 </button>
               </div>
 
-              <div className="flex items-center justify-between py-1 border-t border-gray-100">
-                <div className="flex items-center gap-2.5">
-                  <EyeOff className="w-4 h-4 text-gray-400" />
+              {topSubTab === 'plans' ? (
+                <div className="space-y-4">
                   <div>
-                    <div className="text-xs font-bold">Скрыть заработок</div>
-                    <div className="text-[10px] text-gray-400">
-                      Руководители и админы видят всегда
+                    <h2 className="text-lg font-bold">Рейтинг по планам</h2>
+                    <p className="text-xs text-gray-500">
+                      Максимум 27 · минимум -27 баллов
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {profiles.map((emp, idx) => {
+                      const empMeetings = meetings.filter((m) => m.user_id === emp.id);
+                      const empSum = empMeetings.reduce(
+                        (a, m) => a + Number(m.total_amount || 0),
+                        0
+                      );
+                      const empPoints = shifts
+                        .filter((s) => s.user_id === emp.id)
+                        .reduce((a, s) => a + Number(s.plan_points || 0), 0);
+                      const canSeeSum =
+                        !emp.hide_earnings || isAdminOrTL || emp.id === profile?.id;
+
+                      return (
+                        <div
+                          key={emp.id}
+                          className="bg-white rounded-2xl p-4 shadow-sm flex items-center justify-between"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 font-bold text-xs flex items-center justify-center">
+                              {idx + 1}
+                            </div>
+                            <div className="w-10 h-10 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center">
+                              {getInitials(emp.full_name)}
+                            </div>
+                            <div>
+                              <div className="font-bold text-sm text-gray-900">
+                                {emp.full_name}
+                              </div>
+                              <div className="text-xs text-gray-500 mt-0.5">
+                                {empMeetings.length} встр. ·{' '}
+                                {canSeeSum ? `${empSum.toLocaleString('ru-RU')} ₽` : 'скрыто'}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div
+                              className={`font-extrabold text-lg ${
+                                empPoints >= 0 ? 'text-emerald-600' : 'text-red-500'
+                              }`}
+                            >
+                              {empPoints}
+                            </div>
+                            <div className="text-[10px] text-gray-400">из 27</div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {['Все ЛЦ', ...new Set(profiles.map((p) => p.lc_name).filter(Boolean))].map(
+                      (lc) => (
+                        <button
+                          key={lc}
+                          onClick={() => setSelectedLC(lc)}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                            selectedLC === lc
+                              ? 'bg-indigo-600 text-white'
+                              : 'bg-white text-gray-600'
+                          }`}
+                        >
+                          {lc}
+                        </button>
+                      )
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {[
+                      {
+                        title: 'Золотая смена',
+                        desc: 'Максимальный заработок',
+                        color: 'bg-amber-50/80',
+                        badge: 'bg-amber-100 text-amber-800',
+                        metric: (u) =>
+                          meetings
+                            .filter((m) => m.user_id === u.id)
+                            .reduce((a, m) => a + Number(m.total_amount || 0), 0),
+                        suffix: ' ₽',
+                      },
+                      {
+                        title: 'Спидстер',
+                        desc: 'Больше всего встреч',
+                        color: 'bg-sky-50/80',
+                        badge: 'bg-sky-100 text-sky-800',
+                        metric: (u) => meetings.filter((m) => m.user_id === u.id).length,
+                        suffix: ' встр.',
+                      },
+                      {
+                        title: 'Лимит-мастер',
+                        desc: 'Кредитные лимиты',
+                        color: 'bg-purple-50/80',
+                        badge: 'bg-purple-100 text-purple-800',
+                        metric: (u) =>
+                          meetings
+                            .filter((m) => m.user_id === u.id)
+                            .filter((m) =>
+                              m.cross_products?.some((c) => c.name === 'Кредитный лимит')
+                            ).length,
+                        suffix: ' шт.',
+                      },
+                      {
+                        title: 'Машина продаж',
+                        desc: 'Лучшая одиночная встреча',
+                        color: 'bg-rose-50/80',
+                        badge: 'bg-rose-100 text-rose-800',
+                        metric: (u) =>
+                          Math.max(
+                            0,
+                            ...meetings
+                              .filter((m) => m.user_id === u.id)
+                              .map((m) => Number(m.total_amount || 0))
+                          ),
+                        suffix: ' ₽',
+                      },
+                    ].map((nom, idx) => {
+                      const ranked = profiles
+                        .filter((p) => selectedLC === 'Все ЛЦ' || p.lc_name === selectedLC)
+                        .map((u) => ({ user: u, val: nom.metric(u) }))
+                        .sort((a, b) => b.val - a.val);
+                      const leader = ranked[0];
+
+                      return (
+                        <div
+                          key={idx}
+                          className={`${nom.color} rounded-2xl p-4 border border-white shadow-sm space-y-2`}
+                        >
+                          <div>
+                            <div className="text-[11px] text-gray-500">{nom.title}</div>
+                            <div className="font-bold text-base text-gray-900 truncate">
+                              {leader?.user?.full_name || '—'}
+                            </div>
+                            <div className="text-[11px] text-gray-400">{nom.desc}</div>
+                          </div>
+                          <span
+                            className={`inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold ${nom.badge}`}
+                          >
+                            {(leader?.val || 0).toLocaleString('ru-RU')}
+                            {nom.suffix}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </main>
+          )}
+
+          {/* ==================== 4. ВКЛАДКА «КРОСС» ==================== */}
+          {activeTab === 'cross' && (
+            <main className="p-4 md:p-8 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-gray-600 uppercase">
+                  📋 Кросс-продажи
+                </h2>
+                <select
+                  value={crossEmployeeFilter}
+                  onChange={(e) => setCrossEmployeeFilter(e.target.value)}
+                  className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold"
+                >
+                  <option value="ALL">Все сотрудники</option>
+                  {profiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {meetings
+                  .filter(
+                    (m) =>
+                      crossEmployeeFilter === 'ALL' || m.user_id === crossEmployeeFilter
+                  )
+                  .map((m) => {
+                    const author = profiles.find((p) => p.id === m.user_id);
+                    return (
+                      <div
+                        key={m.id}
+                        className="bg-white rounded-3xl p-4 shadow-sm space-y-3 flex flex-col justify-between"
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div className="w-8 h-8 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">
+                                {getInitials(author?.full_name)}
+                              </div>
+                              <div>
+                                <div className="font-bold text-sm text-emerald-700">
+                                  {author?.full_name || 'Сотрудник'}
+                                </div>
+                                <div className="text-[10px] text-gray-400">
+                                  {m.meeting_date}
+                                </div>
+                              </div>
+                            </div>
+                            <span className="px-2 py-0.5 rounded-md bg-gray-800 text-white text-[10px] font-bold">
+                              BASE
+                            </span>
+                          </div>
+
+                          <div className="space-y-1 text-sm">
+                            <div className="font-bold text-gray-900">
+                              {m.main_product?.name} {m.main_product?.variant}
+                            </div>
+                            {m.cross_products?.map((c, idx) => (
+                              <div key={idx} className="text-xs text-gray-700">
+                                <span className="text-gray-400 mr-1.5">0{idx + 1}</span>
+                                {c.name}
+                              </div>
+                            ))}
+                            {m.services?.map((s, idx) => (
+                              <div key={idx} className="text-xs text-gray-700">
+                                <span className="text-gray-400 mr-1.5">•</span>
+                                {s.name}
+                              </div>
+                            ))}
+                          </div>
+
+                          {m.missed_items?.length > 0 && (
+                            <div className="bg-amber-50/70 border border-dashed border-amber-300 rounded-2xl p-3 space-y-1">
+                              <div className="text-[10px] font-bold text-amber-600 uppercase">
+                                Упущено
+                              </div>
+                              {m.missed_items.map((miss, idx) => (
+                                <div
+                                  key={idx}
+                                  className="flex justify-between text-xs text-gray-700"
+                                >
+                                  <span>{miss.name}</span>
+                                  <span className="text-amber-600 font-bold">
+                                    +{miss.price} ₽
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="space-y-2.5 pt-2">
+                          <div className="flex items-center justify-end gap-3 pt-1 border-t border-gray-50">
+                            <span className="text-xs text-gray-400">
+                              ПОТЕНЦИАЛ{' '}
+                              <strong className="text-amber-500">
+                                ~{m.potential_amount} ₽
+                              </strong>
+                            </span>
+                            <span className="text-xl font-extrabold text-emerald-700">
+                              {m.total_amount} ₽
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            {['🔥', '👏', '💪'].map((emoji) => (
+                              <button
+                                key={emoji}
+                                onClick={() => handleAddReaction(m, emoji)}
+                                className="px-2.5 py-1 rounded-full bg-gray-50 border border-gray-200 text-xs hover:bg-gray-100"
+                              >
+                                {emoji} {m.reactions?.[emoji] || ''}
+                              </button>
+                            ))}
+                          </div>
+
+                          {m.comments?.length > 0 && (
+                            <div className="space-y-1 bg-gray-50 rounded-xl p-2.5">
+                              {m.comments.map((cm, idx) => (
+                                <div key={idx} className="text-xs">
+                                  <strong className="text-gray-800">{cm.author}:</strong>{' '}
+                                  <span className="text-gray-600">{cm.text}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          <div className="flex gap-1.5">
+                            <input
+                              type="text"
+                              placeholder="Сообщение..."
+                              value={commentDrafts[m.id] || ''}
+                              onChange={(e) =>
+                                setCommentDrafts((prev) => ({
+                                  ...prev,
+                                  [m.id]: e.target.value,
+                                }))
+                              }
+                              className="flex-1 bg-gray-100 rounded-full px-3.5 py-1.5 text-xs"
+                            />
+                            <button
+                              onClick={() => handleAddComment(m)}
+                              className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-indigo-600 hover:bg-indigo-50"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </main>
+          )}
+
+          {/* ==================== 5. ВКЛАДКА «ПРОФИЛЬ» ==================== */}
+          {activeTab === 'profile' && (
+            <main className="p-4 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Левая колонка профиля */}
+              <div className="lg:col-span-5 space-y-4">
+                <div className="bg-white rounded-3xl p-6 shadow-sm space-y-3">
+                  <div className="w-16 h-16 rounded-full bg-indigo-600 text-white font-bold text-xl flex items-center justify-center">
+                    {getInitials(profile?.full_name)}
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold text-gray-900">{profile?.full_name}</h2>
+                    <p className="text-xs text-gray-500">
+                      {profile?.position_title} · {profile?.lc_name}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 pt-3 border-t border-gray-100 text-center">
+                    <div>
+                      <div className="text-xs text-gray-400">Заработок</div>
+                      <div className="font-extrabold text-lg text-gray-900">
+                        {monthSum.toLocaleString('ru-RU')} ₽
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-gray-400">Встречи</div>
+                      <div className="font-extrabold text-lg text-gray-900">
+                        {myMeetings.length}
+                      </div>
                     </div>
                   </div>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={Boolean(profile?.hide_earnings)}
-                  onChange={async (e) => {
-                    await supabase
-                      .from('profiles')
-                      .update({ hide_earnings: e.target.checked })
-                      .eq('id', session.user.id);
-                    await loadAllData(session.user.id);
-                  }}
-                  className="w-4 h-4 accent-indigo-600"
-                />
-              </div>
-            </div>
-          </main>
-        )}
 
-        {/* Нижняя панель навигации (5 вкладок) */}
-        <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 z-30">
+                <div className="bg-white rounded-3xl p-5 shadow-sm space-y-3">
+                  <div className="font-bold text-sm">⚙️ Настройки профиля</div>
+
+                  <div className="flex items-center justify-between py-1">
+                    <div className="flex items-center gap-2.5">
+                      <MapPin className="w-4 h-4 text-gray-400" />
+                      <div>
+                        <div className="text-xs font-bold">Ближайшее метро</div>
+                        <div className="text-[11px] text-gray-400">
+                          {profile?.metro || 'Не указано'}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={async () => {
+                        const m = prompt('Укажите станцию метро:', profile?.metro || '');
+                        if (m !== null) {
+                          await supabase
+                            .from('profiles')
+                            .update({ metro: m })
+                            .eq('id', session.user.id);
+                          await loadAllData(session.user.id);
+                        }
+                      }}
+                      className="text-xs text-indigo-600 font-semibold"
+                    >
+                      Изменить
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between py-1 border-t border-gray-100">
+                    <div className="flex items-center gap-2.5">
+                      <EyeOff className="w-4 h-4 text-gray-400" />
+                      <div>
+                        <div className="text-xs font-bold">Скрыть заработок</div>
+                        <div className="text-[10px] text-gray-400">
+                          Руководители и админы видят всегда
+                        </div>
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(profile?.hide_earnings)}
+                      onChange={async (e) => {
+                        await supabase
+                          .from('profiles')
+                          .update({ hide_earnings: e.target.checked })
+                          .eq('id', session.user.id);
+                        await loadAllData(session.user.id);
+                      }}
+                      className="w-4 h-4 accent-indigo-600"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Правая колонка профиля: График смен и Достижения */}
+              <div className="lg:col-span-7 space-y-4">
+                <div className="bg-white rounded-3xl p-5 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="font-bold text-sm flex items-center gap-1.5">
+                      <Calendar className="w-4 h-4 text-indigo-600" /> Моя неделя
+                    </div>
+                    <span className="text-[11px] text-amber-600 font-semibold">
+                      нажмите на день
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-2">
+                    {weekDays.map((d) => {
+                      const sh = shifts.find(
+                        (s) => s.user_id === session.user.id && s.shift_date === d.dateStr
+                      );
+                      const st = sh?.status || 'empty';
+                      return (
+                        <button
+                          key={d.dateStr}
+                          onClick={() => handleToggleShift(d.dateStr)}
+                          className={`py-2.5 rounded-xl border flex flex-col items-center ${
+                            st === 'worked'
+                              ? 'border-emerald-500 bg-emerald-50'
+                              : st === 'scheduled'
+                              ? 'border-indigo-500 bg-indigo-50'
+                              : 'border-dashed border-amber-300 bg-amber-50/40'
+                          }`}
+                        >
+                          <span className="text-[10px] text-gray-400">{d.dayName}</span>
+                          <span className="text-xs font-bold">{d.dayNum}</span>
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full mt-1 ${
+                              st === 'worked'
+                                ? 'bg-emerald-500'
+                                : st === 'scheduled'
+                                ? 'bg-indigo-500'
+                                : 'bg-amber-400'
+                            }`}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex justify-center gap-4 text-[11px] text-gray-500">
+                    <span>🟢 отработано</span>
+                    <span>🟣 смена</span>
+                    <span>🟠 не заполнено</span>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-3xl p-5 shadow-sm space-y-3">
+                  <div className="font-bold text-sm flex items-center gap-1.5">
+                    <Award className="w-4 h-4 text-indigo-600" /> Достижения
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    {[
+                      {
+                        name: 'Брокер',
+                        desc: 'Брокерские счета',
+                        cur: myMeetings.filter((m) =>
+                          m.services?.some((s) => s.name.includes('БС'))
+                        ).length,
+                        goal: 10,
+                      },
+                      {
+                        name: 'Лимит',
+                        desc: 'Кредитные лимиты',
+                        cur: myMeetings.filter((m) =>
+                          m.cross_products?.some((c) => c.name === 'Кредитный лимит')
+                        ).length,
+                        goal: 10,
+                      },
+                      {
+                        name: 'Розыскник',
+                        desc: 'Розыск авто',
+                        cur: myMeetings.filter((m) => m.main_product?.name === 'Розыск Авто')
+                          .length,
+                        goal: 1,
+                      },
+                      {
+                        name: 'Нянька',
+                        desc: 'Кросс детских',
+                        cur: myMeetings.filter((m) =>
+                          m.cross_products?.some((c) => c.name.includes('детская'))
+                        ).length,
+                        goal: 5,
+                      },
+                    ].map((ach, idx) => (
+                      <div key={idx} className="bg-[#F4F5F8] rounded-2xl p-3.5 space-y-1.5">
+                        <div className="text-[11px] text-gray-400">{ach.desc}</div>
+                        <div className="font-bold text-sm">{ach.name}</div>
+                        <div className="text-xs text-gray-600">
+                          <strong>{ach.cur}</strong> из {ach.goal} до бронзы
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </main>
+          )}
+        </div>
+
+        {/* Мобильная нижняя навигация (скрывается на ПК >= 768px) */}
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 z-30">
           <div className="max-w-md mx-auto grid grid-cols-5 py-2">
-            {[
-              { id: 'report', label: 'Отчёт', icon: FileText },
-              { id: 'info', label: 'Инфо', icon: BarChart2 },
-              { id: 'top', label: 'Топ', icon: Trophy },
-              { id: 'cross', label: 'Кросс', icon: Users },
-              { id: 'profile', label: 'Профиль', icon: User },
-            ].map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
               return (
