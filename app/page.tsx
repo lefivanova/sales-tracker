@@ -1,4 +1,4 @@
-// @ts-nocheck
+﻿// @ts-nocheck
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -20,6 +20,12 @@ import {
   Send,
   LogOut,
   Megaphone,
+  ChevronDown,
+  ChevronUp,
+  Pencil,
+  Copy,
+  Trash2,
+  Smartphone,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import {
@@ -39,7 +45,7 @@ export default function SalesTrackerApp() {
   const [loading, setLoading] = useState(true);
 
   // Основные данные приложения
-  const [activeTab, setActiveTab] = useState('report'); // report | info | top | cross | profile
+  const [activeTab, setActiveTab] = useState('report');
   const [profile, setProfile] = useState(null);
   const [profiles, setProfiles] = useState([]);
   const [catalog, setCatalog] = useState([]);
@@ -54,6 +60,7 @@ export default function SalesTrackerApp() {
   const [baseTimestamp, setBaseTimestamp] = useState(0);
 
   // Конструктор встречи (вкладка Отчёт)
+  const [editingMeetingId, setEditingMeetingId] = useState(null);
   const [selectedMain, setSelectedMain] = useState(null);
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
   const [showCrossPicker, setShowCrossPicker] = useState(false);
@@ -61,10 +68,17 @@ export default function SalesTrackerApp() {
   const [selectedServices, setSelectedServices] = useState([]);
   const [mpPlatform, setMpPlatform] = useState('Android');
   const [mpInstalled, setMpInstalled] = useState(null);
-  const [reportSubTab, setReportSubTab] = useState('meetings'); // meetings | summary
+  const [comboApproved, setComboApproved] = useState(null);
+  const [isPensioner, setIsPensioner] = useState(null);
+
+  // Фильтры и раскрытие карточек в "Сегодняшние встречи"
+  const [reportSubTab, setReportSubTab] = useState('meetings');
+  const [historyPeriod, setHistoryPeriod] = useState('today'); // today | yesterday | week | month | prev_month
+  const [expandedMeetings, setExpandedMeetings] = useState({});
+  const [reportCommentDrafts, setReportCommentDrafts] = useState({});
 
   // Фильтры вкладок Топ и Кросс
-  const [topSubTab, setTopSubTab] = useState('plans'); // plans | nominations
+  const [topSubTab, setTopSubTab] = useState('plans');
   const [selectedLC, setSelectedLC] = useState('Все ЛЦ');
   const [crossEmployeeFilter, setCrossEmployeeFilter] = useState('ALL');
   const [commentDrafts, setCommentDrafts] = useState({});
@@ -160,8 +174,21 @@ export default function SalesTrackerApp() {
       selectedCross,
       selectedServices,
       catalog,
+      comboApproved,
     });
-  }, [activeMainObject, selectedCross, selectedServices, catalog]);
+  }, [activeMainObject, selectedCross, selectedServices, catalog, comboApproved]);
+
+  const resetConstructor = () => {
+    setEditingMeetingId(null);
+    setSelectedMain(null);
+    setSelectedVariantIdx(0);
+    setSelectedCross([]);
+    setSelectedServices([]);
+    setShowCrossPicker(false);
+    setMpInstalled(null);
+    setComboApproved(null);
+    setIsPensioner(null);
+  };
 
   const handleSelectMain = (item) => {
     setSelectedMain(item);
@@ -170,6 +197,8 @@ export default function SalesTrackerApp() {
     setSelectedServices([]);
     setShowCrossPicker(false);
     setMpInstalled(null);
+    setComboApproved(null);
+    setIsPensioner(null);
   };
 
   const toggleCrossProduct = (item) => {
@@ -206,31 +235,81 @@ export default function SalesTrackerApp() {
     const tags = [];
     if (mpInstalled) tags.push('МП');
     if (activeMainObject.name.includes('Х5')) tags.push('Х5');
-    if (selectedCross.length > 0) tags.push('Комбо');
+    if (comboApproved) tags.push('Комбо');
 
-    const { error } = await supabase.from('meetings').insert({
+    const nowTime = new Date().toLocaleTimeString('ru-RU', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    const payload = {
       user_id: session.user.id,
       meeting_date: targetDateStr,
+      meeting_time: nowTime,
       main_product: activeMainObject,
       cross_products: selectedCross,
       services: selectedServices,
       missed_items: calcResult.missed,
       mp_platform: activeMainObject.show_mp ? mpPlatform : null,
       mp_installed: activeMainObject.show_mp ? mpInstalled : null,
+      combo_approved: comboApproved,
+      is_pensioner: isPensioner,
       total_amount: calcResult.total,
       potential_amount: calcResult.potential,
       tags,
-    });
+    };
+
+    const { error } = editingMeetingId
+      ? await supabase.from('meetings').update(payload).eq('id', editingMeetingId)
+      : await supabase.from('meetings').insert(payload);
 
     if (error) {
       alert('Ошибка сохранения: ' + error.message);
       return;
     }
 
-    setSelectedMain(null);
-    setSelectedCross([]);
-    setSelectedServices([]);
-    setMpInstalled(null);
+    resetConstructor();
+    await loadAllData(session.user.id);
+  };
+
+  const handleEditMeeting = (m) => {
+    const catalogMain = catalog.find((c) => c.name === m.main_product?.name);
+    if (!catalogMain) return;
+    const vIdx = Math.max(
+      0,
+      (catalogMain.variants || []).findIndex((v) => v.label === m.main_product?.variant)
+    );
+    setEditingMeetingId(m.id);
+    setSelectedMain(catalogMain);
+    setSelectedVariantIdx(vIdx);
+    setSelectedCross(m.cross_products || []);
+    setSelectedServices(m.services || []);
+    setMpPlatform(m.mp_platform || 'Android');
+    setMpInstalled(m.mp_installed ?? null);
+    setComboApproved(m.combo_approved ?? null);
+    setIsPensioner(m.is_pensioner ?? null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCopyMeeting = (m) => {
+    const lines = [
+      `Встреча: ${m.main_product?.name} (${m.main_product?.variant}) — ${m.main_product?.price} ₽`,
+      ...(m.cross_products || []).map((c) => `+ Кросс: ${c.name} — ${c.price} ₽`),
+      ...(m.services || []).map((s) => `+ Услуга: ${s.name} — ${s.price} ₽`),
+      `МП (${m.mp_platform || 'Android'}): ${m.mp_installed ? 'Установил' : 'Не установил'}`,
+      `Комбо: ${m.combo_approved ? 'Одобрили' : 'Не одобрили'}`,
+      `Пенсионер: ${m.is_pensioner ? 'Да' : 'Нет'}`,
+      `Итого: ${m.total_amount} ₽ (упущено: +${
+        (m.missed_items || []).reduce((a, x) => a + Number(x.price || 0), 0)
+      } ₽)`,
+    ];
+    navigator.clipboard?.writeText(lines.join('\n'));
+    alert('Отчёт по встрече скопирован!');
+  };
+
+  const handleDeleteOwnMeeting = async (meetingId) => {
+    if (!confirm('Удалить эту встречу?')) return;
+    await supabase.from('meetings').delete().eq('id', meetingId);
     await loadAllData(session.user.id);
   };
 
@@ -263,8 +342,8 @@ export default function SalesTrackerApp() {
     await loadAllData(session.user.id);
   };
 
-  const handleAddComment = async (meeting) => {
-    const text = (commentDrafts[meeting.id] || '').trim();
+  const handleAddComment = async (meeting, customDraftMap, setCustomDraftMap) => {
+    const text = (customDraftMap[meeting.id] || '').trim();
     if (!text) return;
     const updated = [
       ...(meeting.comments || []),
@@ -275,7 +354,7 @@ export default function SalesTrackerApp() {
       },
     ];
     await supabase.from('meetings').update({ comments: updated }).eq('id', meeting.id);
-    setCommentDrafts((prev) => ({ ...prev, [meeting.id]: '' }));
+    setCustomDraftMap((prev) => ({ ...prev, [meeting.id]: '' }));
     await loadAllData(session.user.id);
   };
 
@@ -283,6 +362,38 @@ export default function SalesTrackerApp() {
     () => meetings.filter((m) => m.user_id === session?.user?.id),
     [meetings, session]
   );
+
+  // Фильтрация встреч по выбранному периоду (Сегодня / Вчера / Неделя / Месяц / Прошлый мес.)
+  const filteredHistoryMeetings = useMemo(() => {
+    if (!baseTimestamp) return [];
+    const base = new Date(baseTimestamp);
+    const todayIso = base.toISOString().split('T')[0];
+
+    const yest = new Date(base);
+    yest.setDate(yest.getDate() - 1);
+    const yestIso = yest.toISOString().split('T')[0];
+
+    const weekAgo = new Date(base);
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    const weekIso = weekAgo.toISOString().split('T')[0];
+
+    const curMonthPrefix = todayIso.slice(0, 7);
+    const prevM = new Date(base.getFullYear(), base.getMonth() - 1, 1);
+    const prevMonthPrefix = `${prevM.getFullYear()}-${String(prevM.getMonth() + 1).padStart(
+      2,
+      '0'
+    )}`;
+
+    return myMeetings.filter((m) => {
+      if (historyPeriod === 'today') return m.meeting_date === (targetDateStr || todayIso);
+      if (historyPeriod === 'yesterday') return m.meeting_date === yestIso;
+      if (historyPeriod === 'week') return m.meeting_date >= weekIso;
+      if (historyPeriod === 'month') return m.meeting_date?.startsWith(curMonthPrefix);
+      if (historyPeriod === 'prev_month') return m.meeting_date?.startsWith(prevMonthPrefix);
+      return true;
+    });
+  }, [myMeetings, historyPeriod, baseTimestamp, targetDateStr]);
+
   const myTodayMeetings = useMemo(
     () => myMeetings.filter((m) => m.meeting_date === targetDateStr),
     [myMeetings, targetDateStr]
@@ -315,7 +426,6 @@ export default function SalesTrackerApp() {
     );
   }
 
-  // Экран авторизации
   if (!session) {
     return (
       <div className="min-h-screen bg-[#F4F5F8] flex items-center justify-center p-4">
@@ -405,7 +515,7 @@ export default function SalesTrackerApp() {
 
   return (
     <div className="min-h-screen bg-[#F4F5F8] text-gray-900 flex flex-col md:flex-row">
-      {/* ==================== ДЕСКТОПНЫЙ САЙДБАР (ТОЛЬКО ПК >= 768px) ==================== */}
+      {/* ==================== ДЕСКТОПНЫЙ САЙДБАР ==================== */}
       <aside className="hidden md:flex md:w-64 lg:w-72 md:flex-col md:fixed md:inset-y-0 bg-white border-r border-gray-200/80 z-30">
         <div className="p-5 border-b border-gray-100 flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-[#4F46E5] text-white font-bold text-base flex items-center justify-center shrink-0">
@@ -419,7 +529,6 @@ export default function SalesTrackerApp() {
           </div>
         </div>
 
-        {/* Карточка пользователя в сайдбаре */}
         <div className="p-4 mx-3 mt-4 rounded-2xl bg-[#F4F5F8] flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-[#4F46E5] text-white font-bold text-sm flex items-center justify-center shrink-0">
             {getInitials(profile?.full_name)}
@@ -434,7 +543,6 @@ export default function SalesTrackerApp() {
           </div>
         </div>
 
-        {/* Навигация ПК */}
         <nav className="flex-1 px-3 py-4 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -451,21 +559,11 @@ export default function SalesTrackerApp() {
               >
                 <Icon className="w-5 h-5" />
                 <span>{item.label}</span>
-                {item.id === 'info' && posts.length > 0 && (
-                  <span
-                    className={`ml-auto text-xs font-bold px-2 py-0.5 rounded-full ${
-                      active ? 'bg-white text-[#4F46E5]' : 'bg-red-500 text-white'
-                    }`}
-                  >
-                    {posts.length}
-                  </span>
-                )}
               </button>
             );
           })}
         </nav>
 
-        {/* Кнопки админки и выхода внизу сайдбара */}
         <div className="p-4 border-t border-gray-100 space-y-2">
           {isAdminOrTL && (
             <button
@@ -486,7 +584,7 @@ export default function SalesTrackerApp() {
 
       {/* ==================== ОСНОВНАЯ ОБЛАСТЬ КОНТЕНТА ==================== */}
       <div className="flex-1 md:pl-64 lg:pl-72 pb-24 md:pb-8">
-        {/* Мобильная шапка (скрывается на ПК >= 768px) */}
+        {/* Мобильная шапка */}
         <header className="md:hidden sticky top-0 z-30 bg-white/95 backdrop-blur px-4 py-3 border-b border-gray-100 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-full bg-[#4F46E5] text-white font-bold text-sm flex items-center justify-center">
@@ -587,14 +685,12 @@ export default function SalesTrackerApp() {
           </div>
         </div>
 
-        {/* Контейнер страниц */}
         <div className="max-w-md md:max-w-6xl mx-auto">
           {/* ==================== 1. ВКЛАДКА «ОТЧЁТ» ==================== */}
           {activeTab === 'report' && (
             <main className="p-4 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* ЛЕВАЯ КОЛОНКА НА ПК: Конструктор встречи */}
+              {/* ЛЕВАЯ КОЛОНКА: Конструктор встречи */}
               <div className="lg:col-span-7 space-y-4">
-                {/* Заработок на мобильном (на ПК он в правой колонке) */}
                 <div className="flex md:hidden items-end justify-between">
                   <div>
                     <div className="text-xs text-gray-500">Примерный заработок сегодня</div>
@@ -655,15 +751,15 @@ export default function SalesTrackerApp() {
                   </div>
                 </div>
 
-                {/* Полоски прогресса конструктора */}
+                {/* 6 полосок прогресса */}
                 <div className="grid grid-cols-6 gap-1.5">
                   {[
                     Boolean(selectedMain),
                     selectedCross.length > 0,
                     selectedServices.length > 0,
                     mpInstalled !== null,
-                    false,
-                    false,
+                    comboApproved !== null,
+                    isPensioner !== null,
                   ].map((done, i) => (
                     <div
                       key={i}
@@ -674,7 +770,21 @@ export default function SalesTrackerApp() {
                   ))}
                 </div>
 
-                {/* Карточка конструктора встречи */}
+                {editingMeetingId && (
+                  <div className="bg-indigo-50 border border-indigo-200 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs">
+                    <span className="font-semibold text-indigo-800">
+                      Редактирование сохранённой встречи
+                    </span>
+                    <button
+                      onClick={resetConstructor}
+                      className="text-indigo-600 font-bold underline"
+                    >
+                      Отменить
+                    </button>
+                  </div>
+                )}
+
+                {/* Основной продукт */}
                 <div className="bg-white rounded-3xl p-4 md:p-5 shadow-sm space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="font-bold text-sm md:text-base text-gray-900 flex items-center gap-2">
@@ -682,7 +792,7 @@ export default function SalesTrackerApp() {
                     </div>
                     {selectedMain && (
                       <button
-                        onClick={() => setSelectedMain(null)}
+                        onClick={resetConstructor}
                         className="flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full text-xs font-semibold hover:bg-emerald-100"
                       >
                         <span>
@@ -718,6 +828,10 @@ export default function SalesTrackerApp() {
                     </div>
                   ) : (
                     <div className="space-y-3">
+                      <div className="inline-block bg-emerald-50 text-emerald-700 text-xs font-bold px-3 py-1 rounded-lg">
+                        {selectedMain.name} · {activeMainObject?.variant} —{' '}
+                        {activeMainObject?.price}₽
+                      </div>
                       {selectedMain.variants?.length > 1 && (
                         <div className="flex flex-wrap gap-2">
                           {selectedMain.variants.map((v, idx) => (
@@ -739,7 +853,7 @@ export default function SalesTrackerApp() {
                   )}
                 </div>
 
-                {/* Блок Кросс-карты */}
+                {/* Кросс-карты */}
                 {selectedMain?.show_cross && (
                   <div className="bg-white rounded-3xl p-4 md:p-5 shadow-sm space-y-3">
                     <div className="flex items-center justify-between">
@@ -811,7 +925,7 @@ export default function SalesTrackerApp() {
                   </div>
                 )}
 
-                {/* Блок Услуги */}
+                {/* Услуги */}
                 {selectedMain?.show_services && (
                   <div className="bg-white rounded-3xl p-4 md:p-5 shadow-sm space-y-3">
                     <div className="flex items-center justify-between">
@@ -852,55 +966,124 @@ export default function SalesTrackerApp() {
                   </div>
                 )}
 
-                {/* Блок МП (Android / iOS) */}
-                {selectedMain?.show_mp && (
-                  <div className="bg-white rounded-3xl p-4 md:p-5 shadow-sm space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-sm md:text-base text-gray-900">📱 МП</span>
-                      <div className="flex bg-gray-100 rounded-xl p-0.5 text-xs font-semibold">
-                        {['Android', 'iOS'].map((os) => (
-                          <button
-                            key={os}
-                            onClick={() => setMpPlatform(os)}
-                            className={`px-4 py-1 rounded-lg ${
-                              mpPlatform === os ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500'
-                            }`}
-                          >
-                            {os}
-                          </button>
-                        ))}
+                {/* Блок МП + Комбо + Пенсионер (как на скринах 5–7) */}
+                {selectedMain && (
+                  <div className="bg-white rounded-3xl p-4 md:p-5 shadow-sm divide-y divide-gray-100">
+                    {/* МП */}
+                    {selectedMain.show_mp && (
+                      <div className="pb-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-sm text-gray-900 flex items-center gap-2">
+                            <Smartphone className="w-4 h-4 text-gray-500" /> МП
+                          </span>
+                          <div className="flex bg-gray-100 rounded-xl p-0.5 text-xs font-semibold w-52">
+                            {['Android', 'iOS'].map((os) => (
+                              <button
+                                key={os}
+                                onClick={() => setMpPlatform(os)}
+                                className={`flex-1 py-1 rounded-lg transition ${
+                                  mpPlatform === os
+                                    ? 'bg-white shadow-sm text-gray-900'
+                                    : 'text-gray-500'
+                                }`}
+                              >
+                                {os}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex justify-end">
+                          <div className="grid grid-cols-2 gap-1.5 w-full sm:w-64">
+                            <button
+                              onClick={() => setMpInstalled(true)}
+                              className={`py-2 rounded-xl text-xs font-semibold border transition ${
+                                mpInstalled === true
+                                  ? 'bg-emerald-50 border-emerald-600 text-emerald-700'
+                                  : 'bg-gray-100 border-transparent text-gray-700'
+                              }`}
+                            >
+                              Установил
+                            </button>
+                            <button
+                              onClick={() => setMpInstalled(false)}
+                              className={`py-2 rounded-xl text-xs font-semibold border transition ${
+                                mpInstalled === false
+                                  ? 'bg-red-50 border-red-500 text-red-700'
+                                  : 'bg-gray-100 border-transparent text-gray-700'
+                              }`}
+                            >
+                              Не установил
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* + Комбо */}
+                    <div className="py-3.5 flex items-center justify-between gap-2">
+                      <span className="font-bold text-sm text-gray-900 flex items-center gap-1.5">
+                        <span className="text-gray-400">+</span> Комбо
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5 w-52 sm:w-64">
+                        <button
+                          onClick={() => setComboApproved(true)}
+                          className={`py-2 rounded-xl text-xs font-semibold border transition ${
+                            comboApproved === true
+                              ? 'bg-emerald-50 border-emerald-600 text-emerald-700'
+                              : 'bg-gray-100 border-transparent text-gray-700'
+                          }`}
+                        >
+                          Одобрили
+                        </button>
+                        <button
+                          onClick={() => setComboApproved(false)}
+                          className={`py-2 rounded-xl text-xs font-semibold border transition ${
+                            comboApproved === false
+                              ? 'bg-red-50 border-red-500 text-red-700'
+                              : 'bg-gray-100 border-transparent text-gray-700'
+                          }`}
+                        >
+                          Не одобрили
+                        </button>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        onClick={() => setMpInstalled(true)}
-                        className={`py-2.5 rounded-xl text-xs font-semibold border ${
-                          mpInstalled === true
-                            ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
-                            : 'bg-gray-50 border-gray-200 text-gray-700'
-                        }`}
-                      >
-                        Установил
-                      </button>
-                      <button
-                        onClick={() => setMpInstalled(false)}
-                        className={`py-2.5 rounded-xl text-xs font-semibold border ${
-                          mpInstalled === false
-                            ? 'bg-amber-50 border-amber-500 text-amber-700'
-                            : 'bg-gray-50 border-gray-200 text-gray-700'
-                        }`}
-                      >
-                        Не установил
-                      </button>
+
+                    {/* Пенсионер */}
+                    <div className="pt-3.5 flex items-center justify-between gap-2">
+                      <span className="font-bold text-sm text-gray-900 flex items-center gap-1.5">
+                        <User className="w-4 h-4 text-gray-400" /> Пенсионер
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5 w-52 sm:w-64">
+                        <button
+                          onClick={() => setIsPensioner(true)}
+                          className={`py-2 rounded-xl text-xs font-semibold border transition ${
+                            isPensioner === true
+                              ? 'bg-emerald-50 border-emerald-600 text-emerald-700'
+                              : 'bg-gray-100 border-transparent text-gray-700'
+                          }`}
+                        >
+                          Да
+                        </button>
+                        <button
+                          onClick={() => setIsPensioner(false)}
+                          className={`py-2 rounded-xl text-xs font-semibold border transition ${
+                            isPensioner === false
+                              ? 'bg-red-50 border-red-500 text-red-700'
+                              : 'bg-gray-100 border-transparent text-gray-700'
+                          }`}
+                        >
+                          Нет
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
 
-                {/* Подсказка УПУЩЕНО при заполнении */}
+                {/* Блок УПУЩЕНО */}
                 {selectedMain && calcResult.missed.length > 0 && (
-                  <div className="bg-amber-50/70 border border-dashed border-amber-300 rounded-2xl p-3.5 space-y-1">
+                  <div className="bg-amber-50/70 border border-dashed border-amber-300 rounded-2xl p-3.5 space-y-1.5">
                     <div className="text-[11px] font-bold text-amber-700 uppercase">Упущено</div>
-                    {calcResult.missed.slice(0, 4).map((m, idx) => (
+                    {calcResult.missed.map((m, idx) => (
                       <div key={idx} className="flex justify-between text-xs text-gray-700">
                         <span>
                           <strong>{m.name}</strong> · не оформили
@@ -911,10 +1094,10 @@ export default function SalesTrackerApp() {
                   </div>
                 )}
 
-                {/* Итоговая сумма и кнопка сохранения */}
+                {/* Сумма и кнопка сохранения */}
                 <div className="bg-white md:p-5 md:rounded-3xl md:shadow-sm space-y-2.5 pt-1">
                   <div className="flex items-center justify-between px-1">
-                    <span className="text-sm text-gray-500">Сумма встречи:</span>
+                    <span className="text-sm text-gray-500">Сумма:</span>
                     <span className="text-2xl font-extrabold text-[#15803D]">
                       {calcResult.total.toLocaleString('ru-RU')} ₽
                     </span>
@@ -935,14 +1118,15 @@ export default function SalesTrackerApp() {
                       ? 'Выберите продукт'
                       : selectedMain.show_mp && mpInstalled === null
                       ? 'Отметьте установку МП'
+                      : editingMeetingId
+                      ? 'Сохранить изменения'
                       : 'Сохранить встречу'}
                   </button>
                 </div>
               </div>
 
-              {/* ПРАВАЯ КОЛОНКА НА ПК: Сводка заработка и Сегодняшние встречи */}
+              {/* ПРАВАЯ КОЛОНКА: Сводка заработка и Сегодняшние встречи */}
               <div className="lg:col-span-5 space-y-4">
-                {/* Виджет заработка на ПК */}
                 <div className="hidden md:block bg-white rounded-3xl p-5 shadow-sm space-y-4">
                   <div>
                     <div className="text-xs text-gray-500">Примерный заработок сегодня</div>
@@ -974,76 +1158,378 @@ export default function SalesTrackerApp() {
 
                 {/* Сегодняшние встречи */}
                 <div className="bg-white md:rounded-3xl md:p-5 md:shadow-sm space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">
-                      📋 Сегодняшние встречи
-                    </div>
-                    <div className="flex gap-1.5">
+                  <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    📋 Сегодняшние встречи
+                  </div>
+
+                  {/* Переключатели Встречи / Итоги дня */}
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setReportSubTab('meetings')}
+                      className={`px-4 py-1.5 rounded-full text-xs font-semibold border ${
+                        reportSubTab === 'meetings'
+                          ? 'border-indigo-500 text-indigo-600 bg-indigo-50/50'
+                          : 'border-gray-200 bg-white text-gray-600'
+                      }`}
+                    >
+                      Встречи
+                    </button>
+                    <button
+                      onClick={() => setReportSubTab('summary')}
+                      className={`px-4 py-1.5 rounded-full text-xs font-semibold border ${
+                        reportSubTab === 'summary'
+                          ? 'border-indigo-500 text-indigo-600 bg-indigo-50/50'
+                          : 'border-gray-200 bg-white text-gray-600'
+                      }`}
+                    >
+                      Итоги дня
+                    </button>
+                  </div>
+
+                  {/* Фильтры периода (Сегодня / Вчера / Неделя / Месяц / Прошлый мес.) */}
+                  <div className="flex gap-1.5 overflow-x-auto pb-1">
+                    {[
+                      { id: 'today', label: 'Сегодня' },
+                      { id: 'yesterday', label: 'Вчера' },
+                      { id: 'week', label: 'Неделя' },
+                      { id: 'month', label: 'Месяц' },
+                      { id: 'prev_month', label: 'Прошлый мес.' },
+                    ].map((per) => (
                       <button
-                        onClick={() => setReportSubTab('meetings')}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold border ${
-                          reportSubTab === 'meetings'
-                            ? 'border-indigo-500 text-indigo-600 bg-indigo-50/50'
+                        key={per.id}
+                        onClick={() => setHistoryPeriod(per.id)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap ${
+                          historyPeriod === per.id
+                            ? 'border-indigo-500 text-indigo-600 bg-indigo-50/40'
                             : 'border-gray-200 bg-white text-gray-600'
                         }`}
                       >
-                        Встречи
+                        {per.label}
                       </button>
-                      <button
-                        onClick={() => setReportSubTab('summary')}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold border ${
-                          reportSubTab === 'summary'
-                            ? 'border-indigo-500 text-indigo-600 bg-indigo-50/50'
-                            : 'border-gray-200 bg-white text-gray-600'
-                        }`}
-                      >
-                        Итоги дня
-                      </button>
-                    </div>
+                    ))}
                   </div>
 
                   {reportSubTab === 'summary' ? (
                     <div className="bg-[#F4F5F8] rounded-2xl p-4 space-y-1.5 text-xs">
                       <div className="font-bold text-sm text-gray-900">
-                        Итоги за {targetDateStr}
+                        Итоги за выбранный период
                       </div>
-                      <div>Проведено встреч: {myTodayMeetings.length}</div>
-                      <div>Заработок за день: {todaySum} ₽</div>
+                      <div>Проведено встреч: {filteredHistoryMeetings.length}</div>
                       <div>
-                        Потенциал (с учётом упущенного):{' '}
-                        {myTodayMeetings.reduce(
+                        Заработок:{' '}
+                        {filteredHistoryMeetings.reduce(
+                          (a, m) => a + Number(m.total_amount || 0),
+                          0
+                        )}{' '}
+                        ₽
+                      </div>
+                      <div>
+                        Потенциал:{' '}
+                        {filteredHistoryMeetings.reduce(
                           (a, m) => a + Number(m.potential_amount || 0),
                           0
                         )}{' '}
                         ₽
                       </div>
                     </div>
-                  ) : myTodayMeetings.length === 0 ? (
+                  ) : filteredHistoryMeetings.length === 0 ? (
                     <div className="text-center text-gray-400 text-sm py-8">
                       Встреч пока нет
                     </div>
                   ) : (
-                    <div className="space-y-2.5">
-                      {myTodayMeetings.map((m) => (
-                        <div
-                          key={m.id}
-                          className="bg-white md:bg-[#F4F5F8] rounded-2xl p-3.5 shadow-sm md:shadow-none flex items-center justify-between"
-                        >
-                          <div>
-                            <div className="font-bold text-sm text-gray-900">
-                              {m.main_product?.name} ({m.main_product?.variant})
-                            </div>
-                            {m.cross_products?.length > 0 && (
-                              <div className="text-xs text-gray-500">
-                                + {m.cross_products.map((c) => c.name).join(', ')}
+                    <div className="space-y-3">
+                      {filteredHistoryMeetings.map((m, idx) => {
+                        const meetingNumber = filteredHistoryMeetings.length - idx;
+                        const isExpanded = Boolean(expandedMeetings[m.id]);
+                        const missedTotal = (m.missed_items || []).reduce(
+                          (acc, x) => acc + Number(x.price || 0),
+                          0
+                        );
+                        const hasVoc = (m.services || []).some((s) =>
+                          s.name.includes('VOC')
+                        );
+                        const dopCount =
+                          (m.cross_products?.length || 0) + (m.services?.length || 0);
+
+                        return (
+                          <div
+                            key={m.id}
+                            className="bg-white md:bg-[#F4F5F8]/70 border border-gray-100 rounded-3xl p-4 shadow-sm space-y-3"
+                          >
+                            {/* Заголовок карточки встречи #1 */}
+                            <button
+                              onClick={() =>
+                                setExpandedMeetings((prev) => ({
+                                  ...prev,
+                                  [m.id]: !prev[m.id],
+                                }))
+                              }
+                              className="w-full flex items-center justify-between text-left"
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <span className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 font-bold text-xs flex items-center justify-center">
+                                  #{meetingNumber}
+                                </span>
+                                <div>
+                                  <div className="font-extrabold text-sm text-gray-900 flex items-center gap-1.5">
+                                    <span>{m.main_product?.name}</span>
+                                    <span className="text-[11px] font-semibold bg-gray-100 text-gray-600 px-2 py-0.5 rounded-md">
+                                      {m.main_product?.variant}
+                                    </span>
+                                  </div>
+                                  <div className="text-[11px] text-gray-400 mt-0.5">
+                                    {m.meeting_time || m.meeting_date} ·{' '}
+                                    {dopCount === 0
+                                      ? 'без доп. продуктов'
+                                      : `${dopCount} доп.`}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                <div className="text-right">
+                                  <div className="font-extrabold text-base text-emerald-700">
+                                    {m.total_amount} ₽
+                                  </div>
+                                  {missedTotal > 0 && (
+                                    <div className="text-[11px] text-amber-500 font-semibold">
+                                      упущено +{missedTotal} ₽
+                                    </div>
+                                  )}
+                                </div>
+                                {isExpanded ? (
+                                  <ChevronUp className="w-4 h-4 text-gray-400" />
+                                ) : (
+                                  <ChevronDown className="w-4 h-4 text-gray-400" />
+                                )}
+                              </div>
+                            </button>
+
+                            {/* Раскрывающаяся детальная часть (скриншоты 8–9) */}
+                            {isExpanded && (
+                              <div className="space-y-3 pt-2 border-t border-gray-100">
+                                {/* ОФОРМЛЕНО */}
+                                <div className="space-y-1.5">
+                                  <div className="text-[10px] font-bold text-gray-400 uppercase">
+                                    Оформлено
+                                  </div>
+                                  <div className="bg-gray-50 rounded-2xl p-3 space-y-2 text-xs">
+                                    <div className="flex justify-between items-center">
+                                      <span>
+                                        <span className="text-emerald-600 font-bold mr-1">
+                                          ✓
+                                        </span>
+                                        <strong>{m.main_product?.name}</strong>{' '}
+                                        <span className="bg-gray-200 px-1.5 py-0.5 rounded text-[10px]">
+                                          {m.main_product?.variant}
+                                        </span>{' '}
+                                        <span className="text-gray-400">Основной</span>
+                                      </span>
+                                      <span className="font-bold">
+                                        {m.main_product?.price} ₽
+                                      </span>
+                                    </div>
+
+                                    {(m.cross_products || []).map((c, cIdx) => (
+                                      <div
+                                        key={cIdx}
+                                        className="flex justify-between items-center"
+                                      >
+                                        <span>
+                                          <span className="text-emerald-600 font-bold mr-1">
+                                            ✓
+                                          </span>
+                                          {c.name}
+                                        </span>
+                                        <span className="font-bold">{c.price} ₽</span>
+                                      </div>
+                                    ))}
+
+                                    {(m.services || []).map((s, sIdx) => (
+                                      <div
+                                        key={sIdx}
+                                        className="flex justify-between items-center"
+                                      >
+                                        <span>
+                                          <span className="text-emerald-600 font-bold mr-1">
+                                            ✓
+                                          </span>
+                                          {s.name}
+                                        </span>
+                                        <span className="font-bold">{s.price} ₽</span>
+                                      </div>
+                                    ))}
+
+                                    <div className="flex justify-between items-center pt-2 border-t border-gray-200 font-bold">
+                                      <span>Итого за встречу</span>
+                                      <span className="text-emerald-700 text-sm">
+                                        {m.total_amount} ₽
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* ОТМЕТКИ (4 плитки) */}
+                                <div className="space-y-1.5">
+                                  <div className="text-[10px] font-bold text-gray-400 uppercase">
+                                    Отметки
+                                  </div>
+                                  <div className="grid grid-cols-2 gap-2 text-xs">
+                                    <div
+                                      className={`p-2.5 rounded-2xl ${
+                                        hasVoc ? 'bg-emerald-50' : 'bg-gray-50'
+                                      }`}
+                                    >
+                                      <div className="text-[10px] text-gray-400">VOC</div>
+                                      <div className="font-bold">
+                                        {hasVoc ? 'Проговорил' : 'Нет'}
+                                      </div>
+                                    </div>
+
+                                    <div
+                                      className={`p-2.5 rounded-2xl ${
+                                        m.mp_installed ? 'bg-emerald-50' : 'bg-gray-50'
+                                      }`}
+                                    >
+                                      <div className="text-[10px] text-gray-400">
+                                        МП {m.mp_platform || 'Android'}
+                                      </div>
+                                      <div
+                                        className={`font-bold ${
+                                          m.mp_installed ? 'text-emerald-700' : ''
+                                        }`}
+                                      >
+                                        {m.mp_installed ? 'Установил' : 'Не установил'}
+                                      </div>
+                                    </div>
+
+                                    <div
+                                      className={`p-2.5 rounded-2xl ${
+                                        m.combo_approved ? 'bg-emerald-50' : 'bg-gray-50'
+                                      }`}
+                                    >
+                                      <div className="text-[10px] text-gray-400">Комбо</div>
+                                      <div
+                                        className={`font-bold ${
+                                          m.combo_approved ? 'text-emerald-700' : ''
+                                        }`}
+                                      >
+                                        {m.combo_approved ? 'Одобрили' : 'Не одобрили'}
+                                      </div>
+                                    </div>
+
+                                    <div
+                                      className={`p-2.5 rounded-2xl ${
+                                        m.is_pensioner ? 'bg-emerald-50' : 'bg-gray-50'
+                                      }`}
+                                    >
+                                      <div className="text-[10px] text-gray-400">
+                                        Пенсионер
+                                      </div>
+                                      <div className="font-bold">
+                                        {m.is_pensioner ? 'Да' : 'Нет'}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* МОЖНО БЫЛО ОФОРМИТЬ */}
+                                {m.missed_items?.length > 0 && (
+                                  <div className="space-y-1.5">
+                                    <div className="flex justify-between text-[10px] font-bold text-amber-600 uppercase">
+                                      <span>Можно было оформить</span>
+                                      <span>+{missedTotal} ₽</span>
+                                    </div>
+                                    <div className="bg-amber-50/70 border border-dashed border-amber-300 rounded-2xl p-3 space-y-1.5 text-xs">
+                                      {m.missed_items.map((miss, mIdx) => (
+                                        <div
+                                          key={mIdx}
+                                          className="flex justify-between text-gray-700"
+                                        >
+                                          <span>
+                                            <span className="text-amber-500 mr-1.5">✕</span>
+                                            {miss.name}
+                                          </span>
+                                          {miss.price > 0 && (
+                                            <span className="text-amber-600 font-bold">
+                                              +{miss.price} ₽
+                                            </span>
+                                          )}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* КОММЕНТАРИИ */}
+                                <div className="space-y-1.5">
+                                  <div className="text-[10px] font-bold text-gray-400 uppercase">
+                                    Комментарии
+                                  </div>
+                                  {m.comments?.length > 0 && (
+                                    <div className="space-y-1 bg-gray-50 rounded-xl p-2 text-xs">
+                                      {m.comments.map((cm, cmIdx) => (
+                                        <div key={cmIdx}>
+                                          <strong>{cm.author}:</strong> {cm.text}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                  <div className="flex gap-1.5">
+                                    <input
+                                      type="text"
+                                      placeholder="Написать комментарий..."
+                                      value={reportCommentDrafts[m.id] || ''}
+                                      onChange={(e) =>
+                                        setReportCommentDrafts((prev) => ({
+                                          ...prev,
+                                          [m.id]: e.target.value,
+                                        }))
+                                      }
+                                      className="flex-1 bg-gray-100 rounded-full px-3.5 py-2 text-xs"
+                                    />
+                                    <button
+                                      onClick={() =>
+                                        handleAddComment(
+                                          m,
+                                          reportCommentDrafts,
+                                          setReportCommentDrafts
+                                        )
+                                      }
+                                      className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-indigo-600"
+                                    >
+                                      <Send className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {/* Кнопки: Редактировать / Копировать / Удалить */}
+                                <div className="flex items-center gap-2 pt-1">
+                                  <button
+                                    onClick={() => handleEditMeeting(m)}
+                                    className="flex-1 py-2.5 rounded-2xl border border-indigo-200 text-indigo-600 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-indigo-50"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" /> Редактировать
+                                  </button>
+                                  <button
+                                    onClick={() => handleCopyMeeting(m)}
+                                    className="flex-1 py-2.5 rounded-2xl bg-[#4F46E5] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-indigo-700"
+                                  >
+                                    <Copy className="w-3.5 h-3.5" /> Копировать
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteOwnMeeting(m.id)}
+                                    className="w-10 h-10 rounded-2xl bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-100"
+                                    title="Удалить встречу"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
                               </div>
                             )}
                           </div>
-                          <div className="font-extrabold text-emerald-700 text-base">
-                            {m.total_amount} ₽
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -1448,7 +1934,9 @@ export default function SalesTrackerApp() {
                               className="flex-1 bg-gray-100 rounded-full px-3.5 py-1.5 text-xs"
                             />
                             <button
-                              onClick={() => handleAddComment(m)}
+                              onClick={() =>
+                                handleAddComment(m, commentDrafts, setCommentDrafts)
+                              }
                               className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-indigo-600 hover:bg-indigo-50"
                             >
                               <Send className="w-3.5 h-3.5" />
@@ -1465,7 +1953,6 @@ export default function SalesTrackerApp() {
           {/* ==================== 5. ВКЛАДКА «ПРОФИЛЬ» ==================== */}
           {activeTab === 'profile' && (
             <main className="p-4 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Левая колонка профиля */}
               <div className="lg:col-span-5 space-y-4">
                 <div className="bg-white rounded-3xl p-6 shadow-sm space-y-3">
                   <div className="w-16 h-16 rounded-full bg-indigo-600 text-white font-bold text-xl flex items-center justify-center">
@@ -1550,7 +2037,6 @@ export default function SalesTrackerApp() {
                 </div>
               </div>
 
-              {/* Правая колонка профиля: График смен и Достижения */}
               <div className="lg:col-span-7 space-y-4">
                 <div className="bg-white rounded-3xl p-5 shadow-sm space-y-3">
                   <div className="flex items-center justify-between">
@@ -1656,7 +2142,7 @@ export default function SalesTrackerApp() {
           )}
         </div>
 
-        {/* Мобильная нижняя навигация (скрывается на ПК >= 768px) */}
+        {/* Мобильная нижняя навигация */}
         <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 z-30">
           <div className="max-w-md mx-auto grid grid-cols-5 py-2">
             {navItems.map((item) => {
