@@ -1,201 +1,1534 @@
-'use client'
-import { useState, useEffect } from 'react'
-import { Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+// @ts-nocheck
+'use client';
 
-interface Deal {
-  id: string
-  title: string
-  amount: number
-  status: string
-}
+import { useEffect, useMemo, useState } from 'react';
+import {
+  FileText,
+  BarChart2,
+  Trophy,
+  Users,
+  User,
+  Bell,
+  MoreVertical,
+  Check,
+  Plus,
+  Shield,
+  Award,
+  MapPin,
+  EyeOff,
+  Calendar,
+  Send,
+  LogOut,
+  Megaphone,
+} from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import {
+  isItemAllowedForMain,
+  isItemFocusForMain,
+  calculateMissedAndPotential,
+  getInitials,
+} from '@/lib/trackerConfig';
+import AdminModal from '@/components/AdminModal';
 
-export default function Home() {
-  const [session, setSession] = useState<Session | null>(null)
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [deals, setDeals] = useState<Deal[]>([])
-  const [title, setTitle] = useState('')
-  const [amount, setAmount] = useState('')
-  const [status, setStatus] = useState('Новая')
+export default function SalesTrackerApp() {
+  const [session, setSession] = useState(null);
+  const [authMode, setAuthMode] = useState('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullNameInput, setFullNameInput] = useState('');
+  const [loading, setLoading] = useState(true);
 
-  const fetchDeals = async () => {
-    const { data } = await supabase
-      .from('deals')
-      .select('*')
-      .order('created_at', { ascending: false })
-    if (data) setDeals(data)
-  }
+  // Основные данные приложения
+  const [activeTab, setActiveTab] = useState('report'); // report | info | top | cross | profile
+  const [profile, setProfile] = useState(null);
+  const [profiles, setProfiles] = useState([]);
+  const [catalog, setCatalog] = useState([]);
+  const [meetings, setMeetings] = useState([]);
+  const [shifts, setShifts] = useState([]);
+  const [posts, setPosts] = useState([]);
+
+  // Состояния UI
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [showHeaderMenu, setShowHeaderMenu] = useState(false);
+  const [selectedDayOffset, setSelectedDayOffset] = useState(0);
+
+  // Конструктор встречи (вкладка Отчёт)
+  const [selectedMain, setSelectedMain] = useState(null);
+  const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+  const [showCrossPicker, setShowCrossPicker] = useState(false);
+  const [selectedCross, setSelectedCross] = useState([]);
+  const [selectedServices, setSelectedServices] = useState([]);
+  const [mpPlatform, setMpPlatform] = useState('Android');
+  const [mpInstalled, setMpInstalled] = useState(null);
+  const [reportSubTab, setReportSubTab] = useState('meetings'); // meetings | summary
+  const [reportPeriod, setReportPeriod] = useState('today'); // today | yesterday | week | month
+
+  // Фильтры вкладок Топ и Кросс
+  const [topSubTab, setTopSubTab] = useState('plans'); // plans | nominations
+  const [selectedLC, setSelectedLC] = useState('Все ЛЦ');
+  const [crossEmployeeFilter, setCrossEmployeeFilter] = useState('ALL');
+  const [commentDrafts, setCommentDrafts] = useState({});
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session)
-      if (session) fetchDeals()
-    })
+    supabase.auth.getSession().then(({ data: { session: s } }) => {
+      setSession(s);
+      if (s) loadAllData(s.user.id);
+      else setLoading(false);
+    });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session)
-      if (session) fetchDeals()
-    })
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, s) => {
+      setSession(s);
+      if (s) loadAllData(s.user.id);
+      else setLoading(false);
+    });
 
-    return () => subscription.unsubscribe()
-  }, [])
+    return () => subscription.unsubscribe();
+  }, []);
 
-  const handleAuth = async (type: 'LOGIN' | 'SIGNUP') => {
-    const { error } = type === 'LOGIN'
-      ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password })
-    if (error) alert(error.message)
-    else if (type === 'SIGNUP') alert('Регистрация успешна! Теперь можно войти.')
+  const loadAllData = async (uid) => {
+    setLoading(true);
+    const [pRes, allPRes, catRes, mRes, sRes, postRes] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', uid).single(),
+      supabase.from('profiles').select('*').order('full_name'),
+      supabase.from('catalog_items').select('*').order('sort_order'),
+      supabase.from('meetings').select('*').order('created_at', { ascending: false }),
+      supabase.from('shifts').select('*'),
+      supabase.from('posts').select('*').order('created_at', { ascending: false }),
+    ]);
+
+    if (pRes.data) setProfile(pRes.data);
+    if (allPRes.data) setProfiles(allPRes.data);
+    if (catRes.data) setCatalog(catRes.data);
+    if (mRes.data) setMeetings(mRes.data);
+    if (sRes.data) setShifts(sRes.data);
+    if (postRes.data) setPosts(postRes.data);
+    setLoading(false);
+  };
+
+  const handleAuth = async (e) => {
+    e.preventDefault();
+    if (authMode === 'login') {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) alert(error.message);
+    } else {
+      const { error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { full_name: fullNameInput || email.split('@')[0] } },
+      });
+      if (error) alert(error.message);
+      else alert('Регистрация успешна! Теперь войдите в аккаунт.');
+    }
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setSession(null);
+  };
+
+  // Дата выбранного дня
+  const targetDateStr = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + selectedDayOffset);
+    return d.toISOString().split('T')[0];
+  }, [selectedDayOffset]);
+
+  // Текущий выбранный основной продукт с вариантом
+  const activeMainObject = useMemo(() => {
+    if (!selectedMain) return null;
+    const variant = selectedMain.variants?.[selectedVariantIdx] || {
+      label: 'Стандарт',
+      price: 0,
+    };
+    return {
+      id: selectedMain.id,
+      name: selectedMain.name,
+      variant: variant.label,
+      price: Number(variant.price || 0),
+      show_cross: selectedMain.show_cross,
+      show_services: selectedMain.show_services,
+      show_mp: selectedMain.show_mp,
+    };
+  }, [selectedMain, selectedVariantIdx]);
+
+  // Расчёт суммы и упущенной выгоды в реальном времени
+  const calcResult = useMemo(() => {
+    return calculateMissedAndPotential({
+      mainProduct: activeMainObject,
+      selectedCross,
+      selectedServices,
+      catalog,
+    });
+  }, [activeMainObject, selectedCross, selectedServices, catalog]);
+
+  const handleSelectMain = (item) => {
+    setSelectedMain(item);
+    setSelectedVariantIdx(0);
+    setSelectedCross([]);
+    setSelectedServices([]);
+    setShowCrossPicker(false);
+    setMpInstalled(null);
+  };
+
+  const toggleCrossProduct = (item) => {
+    const exists = selectedCross.find((c) => c.id === item.id);
+    if (exists) {
+      setSelectedCross((prev) => prev.filter((c) => c.id !== item.id));
+    } else {
+      const v = item.variants?.[0] || { label: 'Стандарт', price: 0 };
+      setSelectedCross((prev) => [
+        ...prev,
+        { id: item.id, name: item.name, variant: v.label, price: Number(v.price || 0) },
+      ]);
+    }
+    setShowCrossPicker(false);
+  };
+
+  const toggleService = (item) => {
+    const exists = selectedServices.find((s) => s.id === item.id);
+    if (exists) {
+      setSelectedServices((prev) => prev.filter((s) => s.id !== item.id));
+    } else {
+      const v = item.variants?.[0] || { label: 'Стандарт', price: 0 };
+      setSelectedServices((prev) => [
+        ...prev,
+        { id: item.id, name: item.name, variant: v.label, price: Number(v.price || 0) },
+      ]);
+    }
+  };
+
+  const handleSaveMeeting = async () => {
+    if (!activeMainObject || !session) return;
+    if (activeMainObject.show_mp && mpInstalled === null) return;
+
+    const tags = [];
+    if (mpInstalled) tags.push('МП');
+    if (activeMainObject.name.includes('Х5')) tags.push('Х5');
+    if (selectedCross.length > 0) tags.push('Комбо');
+
+    const { error } = await supabase.from('meetings').insert({
+      user_id: session.user.id,
+      meeting_date: targetDateStr,
+      main_product: activeMainObject,
+      cross_products: selectedCross,
+      services: selectedServices,
+      missed_items: calcResult.missed,
+      mp_platform: activeMainObject.show_mp ? mpPlatform : null,
+      mp_installed: activeMainObject.show_mp ? mpInstalled : null,
+      total_amount: calcResult.total,
+      potential_amount: calcResult.potential,
+      tags,
+    });
+
+    if (error) {
+      alert('Ошибка сохранения: ' + error.message);
+      return;
+    }
+
+    setSelectedMain(null);
+    setSelectedCross([]);
+    setSelectedServices([]);
+    setMpInstalled(null);
+    await loadAllData(session.user.id);
+  };
+
+  // Переключение статуса смены в "Моя неделя"
+  const handleToggleShift = async (dateStr) => {
+    if (!session) return;
+    const existing = shifts.find(
+      (s) => s.user_id === session.user.id && s.shift_date === dateStr
+    );
+    const order = ['empty', 'scheduled', 'worked'];
+    const nextStatus =
+      order[(order.indexOf(existing?.status || 'empty') + 1) % order.length];
+    const nextPoints = nextStatus === 'worked' ? 3 : nextStatus === 'scheduled' ? 0 : -3;
+
+    await supabase.from('shifts').upsert(
+      {
+        user_id: session.user.id,
+        shift_date: dateStr,
+        status: nextStatus,
+        plan_points: nextPoints,
+      },
+      { onConflict: 'user_id,shift_date' }
+    );
+    await loadAllData(session.user.id);
+  };
+
+  // Реакции и комментарии в ленте Кросс
+  const handleAddReaction = async (meeting, emoji) => {
+    const current = meeting.reactions || {};
+    const updated = { ...current, [emoji]: (current[emoji] || 0) + 1 };
+    await supabase.from('meetings').update({ reactions: updated }).eq('id', meeting.id);
+    await loadAllData(session.user.id);
+  };
+
+  const handleAddComment = async (meeting) => {
+    const text = (commentDrafts[meeting.id] || '').trim();
+    if (!text) return;
+    const updated = [
+      ...(meeting.comments || []),
+      {
+        author: profile?.full_name || 'Коллега',
+        text,
+        time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
+      },
+    ];
+    await supabase.from('meetings').update({ comments: updated }).eq('id', meeting.id);
+    setCommentDrafts((prev) => ({ ...prev, [meeting.id]: '' }));
+    await loadAllData(session.user.id);
+  };
+
+  // Статистика текущего пользователя
+  const todayStr = new Date().toISOString().split('T')[0];
+  const myMeetings = useMemo(
+    () => meetings.filter((m) => m.user_id === session?.user?.id),
+    [meetings, session]
+  );
+  const myTodayMeetings = useMemo(
+    () => myMeetings.filter((m) => m.meeting_date === targetDateStr),
+    [myMeetings, targetDateStr]
+  );
+  const todaySum = myTodayMeetings.reduce((acc, m) => acc + Number(m.total_amount || 0), 0);
+  const monthSum = myMeetings.reduce((acc, m) => acc + Number(m.total_amount || 0), 0);
+  const avgCheck =
+    myTodayMeetings.length > 0 ? Math.round(todaySum / myTodayMeetings.length) : 0;
+
+  // Дни недели для календаря
+  const weekDays = useMemo(() => {
+    const names = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() + i);
+      return {
+        offset: i,
+        dayNum: d.getDate(),
+        dayName: names[d.getDay()],
+        dateStr: d.toISOString().split('T')[0],
+      };
+    });
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F4F5F8] flex items-center justify-center text-gray-500 text-sm">
+        Загрузка трекера...
+      </div>
+    );
   }
 
-  const addDeal = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!title) return
-    await supabase.from('deals').insert([{ title, amount: Number(amount), status }])
-    setTitle('')
-    setAmount('')
-    fetchDeals()
-  }
-
-  const updateStatus = async (id: string, newStatus: string) => {
-    await supabase.from('deals').update({ status: newStatus }).eq('id', id)
-    fetchDeals()
-  }
-
-  const deleteDeal = async (id: string) => {
-    await supabase.from('deals').delete().eq('id', id)
-    fetchDeals()
-  }
-
+  // Экран авторизации
   if (!session) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
-        <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-sm space-y-4">
-          <h1 className="text-2xl font-bold text-center text-gray-800">Трекер продаж</h1>
-          <input
-            type="email"
-            placeholder="Email"
-            className="w-full p-2 border rounded text-black"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <input
-            type="password"
-            placeholder="Пароль (минимум 6 символов)"
-            className="w-full p-2 border rounded text-black"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <div className="flex gap-2">
-            <button onClick={() => handleAuth('LOGIN')} className="w-1/2 bg-blue-600 text-white p-2 rounded hover:bg-blue-700">
-              Войти
-            </button>
-            <button onClick={() => handleAuth('SIGNUP')} className="w-1/2 bg-gray-200 text-gray-800 p-2 rounded hover:bg-gray-300">
-              Регистрация
-            </button>
+      <div className="min-h-screen bg-[#F4F5F8] flex items-center justify-center p-4">
+        <div className="bg-white w-full max-w-sm rounded-3xl p-6 shadow-sm space-y-5">
+          <div className="text-center space-y-1">
+            <div className="w-12 h-12 rounded-2xl bg-[#4F46E5] text-white font-bold text-lg flex items-center justify-center mx-auto">
+              SL
+            </div>
+            <h1 className="text-xl font-bold text-gray-900 pt-2">Трекер продаж</h1>
+            <p className="text-xs text-gray-500">Вход в рабочее пространство команды</p>
           </div>
+
+          <form onSubmit={handleAuth} className="space-y-3">
+            {authMode === 'register' && (
+              <input
+                type="text"
+                required
+                placeholder="Фамилия И. (например, Иванов М.)"
+                value={fullNameInput}
+                onChange={(e) => setFullNameInput(e.target.value)}
+                className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm"
+              />
+            )}
+            <input
+              type="email"
+              required
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm"
+            />
+            <input
+              type="password"
+              required
+              placeholder="Пароль (минимум 6 символов)"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm"
+            />
+            <button
+              type="submit"
+              className="w-full bg-[#4F46E5] text-white font-semibold py-3 rounded-2xl text-sm shadow-sm"
+            >
+              {authMode === 'login' ? 'Войти' : 'Зарегистрироваться'}
+            </button>
+          </form>
+
+          <button
+            onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
+            className="w-full text-center text-xs text-indigo-600 font-medium"
+          >
+            {authMode === 'login'
+              ? 'Нет аккаунта? Регистрация'
+              : 'Уже есть аккаунт? Войти'}
+          </button>
         </div>
       </div>
-    )
+    );
   }
 
-  const totalWon = deals
-    .filter((d) => d.status === 'Успешно')
-    .reduce((sum, d) => sum + Number(d.amount), 0)
+  const isAdminOrTL = profile?.role === 'admin' || profile?.role === 'teamlead';
+  const mainProducts = catalog.filter((c) => c.is_active && c.category === 'main');
+  const availableCross = selectedMain
+    ? catalog.filter(
+        (c) =>
+          c.is_active &&
+          c.category === 'cross' &&
+          isItemAllowedForMain(c, selectedMain.name)
+      )
+    : [];
+  const availableServices = selectedMain
+    ? catalog.filter(
+        (c) =>
+          c.is_active &&
+          c.category === 'service' &&
+          isItemAllowedForMain(c, selectedMain.name)
+      )
+    : [];
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6 text-gray-800">
-      <div className="max-w-4xl mx-auto space-y-6">
-        <div className="flex justify-between items-center bg-white p-4 rounded-lg shadow-sm">
-          <div>
-            <h1 className="text-xl font-bold">Мои продажи</h1>
-            <p className="text-sm text-gray-500">{session.user.email}</p>
+    <div className="min-h-screen bg-[#F4F5F8] text-gray-900 pb-24">
+      <div className="max-w-md mx-auto bg-[#F4F5F8] min-h-screen relative">
+        {/* Верхняя шапка профиля (как на скриншотах) */}
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-full bg-[#4F46E5] text-white font-bold text-sm flex items-center justify-center">
+              {getInitials(profile?.full_name)}
+            </div>
+            <div>
+              <div className="font-bold text-sm text-gray-900 leading-tight">
+                {profile?.full_name || 'Сотрудник'}
+              </div>
+              <div className="text-xs text-gray-500">
+                {profile?.position_title || 'Специалист'}
+              </div>
+            </div>
           </div>
-          <div className="text-right">
-            <p className="text-sm text-gray-500">Выручка (Успешно):</p>
-            <p className="text-xl font-bold text-green-600">{totalWon.toLocaleString()} ₽</p>
-          </div>
-          <button onClick={() => supabase.auth.signOut()} className="text-sm text-red-600 hover:underline">
-            Выйти
-          </button>
-        </div>
 
-        <form onSubmit={addDeal} className="bg-white p-4 rounded-lg shadow-sm flex flex-wrap gap-3">
-          <input
-            type="text"
-            placeholder="Название сделки / Клиент"
-            className="flex-1 min-w-[200px] p-2 border rounded"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-          />
-          <input
-            type="number"
-            placeholder="Сумма"
-            className="w-32 p-2 border rounded"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            required
-          />
-          <select
-            className="p-2 border rounded"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="Новая">Новая</option>
-            <option value="В работе">В работе</option>
-            <option value="Успешно">Успешно</option>
-            <option value="Отказ">Отказ</option>
-          </select>
-          <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
-            Добавить
-          </button>
-        </form>
-
-        <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-gray-100 border-b text-sm text-gray-600">
-                <th className="p-3">Сделка</th>
-                <th className="p-3">Сумма</th>
-                <th className="p-3">Статус</th>
-                <th className="p-3 text-right">Действия</th>
-              </tr>
-            </thead>
-            <tbody>
-              {deals.map((deal) => (
-                <tr key={deal.id} className="border-b hover:bg-gray-50">
-                  <td className="p-3 font-medium">{deal.title}</td>
-                  <td className="p-3">{Number(deal.amount).toLocaleString()} ₽</td>
-                  <td className="p-3">
-                    <select
-                      value={deal.status}
-                      onChange={(e) => updateStatus(deal.id, e.target.value)}
-                      className="p-1 border rounded text-sm bg-white"
-                    >
-                      <option value="Новая">Новая</option>
-                      <option value="В работе">В работе</option>
-                      <option value="Успешно">Успешно</option>
-                      <option value="Отказ">Отказ</option>
-                    </select>
-                  </td>
-                  <td className="p-3 text-right">
-                    <button onClick={() => deleteDeal(deal.id)} className="text-red-500 text-sm hover:underline">
-                      Удалить
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {deals.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="p-6 text-center text-gray-400">Сделок пока нет</td>
-                </tr>
+          <div className="flex items-center gap-2 relative">
+            {isAdminOrTL && (
+              <button
+                onClick={() => setShowAdmin(true)}
+                className="px-3 py-1.5 rounded-full bg-indigo-50 text-[#4F46E5] text-xs font-semibold flex items-center gap-1"
+              >
+                <Shield className="w-3.5 h-3.5" /> Админ
+              </button>
+            )}
+            <button
+              onClick={() => setActiveTab('info')}
+              className="px-3 py-1.5 rounded-full border border-indigo-200 text-[#4F46E5] text-xs font-semibold"
+            >
+              Команда
+            </button>
+            <button
+              onClick={() => setActiveTab('info')}
+              className="w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center relative text-gray-600"
+            >
+              <Bell className="w-4 h-4" />
+              {posts.length > 0 && (
+                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold px-1 rounded-full">
+                  {posts.length}
+                </span>
               )}
-            </tbody>
-          </table>
-        </div>
+            </button>
+            <button
+              onClick={() => setShowHeaderMenu(!showHeaderMenu)}
+              className="w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center text-gray-600"
+            >
+              <MoreVertical className="w-4 h-4" />
+            </button>
+
+            {showHeaderMenu && (
+              <div className="absolute right-0 top-10 w-48 bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-40">
+                {isAdminOrTL && (
+                  <button
+                    onClick={() => {
+                      setShowHeaderMenu(false);
+                      setShowAdmin(true);
+                    }}
+                    className="w-full px-4 py-2 text-left text-xs font-semibold text-indigo-600 flex items-center gap-2 hover:bg-gray-50"
+                  >
+                    <Shield className="w-3.5 h-3.5" /> Панель администратора
+                  </button>
+                )}
+                <button
+                  onClick={handleLogout}
+                  className="w-full px-4 py-2 text-left text-xs font-semibold text-red-600 flex items-center gap-2 hover:bg-gray-50"
+                >
+                  <LogOut className="w-3.5 h-3.5" /> Выйти из аккаунта
+                </button>
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* ==================== 1. ВКЛАДКА «ОТЧЁТ» ==================== */}
+        {activeTab === 'report' && (
+          <main className="p-4 space-y-4">
+            {/* Заработок сегодня + мини-карточки */}
+            <div className="flex items-end justify-between">
+              <div>
+                <div className="text-xs text-gray-500">Примерный заработок сегодня</div>
+                <div className="text-3xl font-extrabold text-[#15803D] tracking-tight">
+                  {todaySum.toLocaleString('ru-RU')} ₽
+                </div>
+              </div>
+              <div className="flex gap-1.5">
+                <div className="bg-white px-2.5 py-1.5 rounded-2xl text-center shadow-sm min-w-[54px]">
+                  <div className="text-[10px] text-gray-400">Встречи</div>
+                  <div className="font-bold text-sm">{myTodayMeetings.length}</div>
+                </div>
+                <div className="bg-white px-2.5 py-1.5 rounded-2xl text-center shadow-sm min-w-[54px]">
+                  <div className="text-[10px] text-gray-400">Ср. чек</div>
+                  <div className="font-bold text-sm">
+                    {avgCheck > 0 ? `${avgCheck}₽` : '—'}
+                  </div>
+                </div>
+                <div className="bg-white px-2.5 py-1.5 rounded-2xl text-center shadow-sm min-w-[54px]">
+                  <div className="text-[10px] text-gray-400">Месяц</div>
+                  <div className="font-bold text-sm">
+                    {Math.round(monthSum / 1000)}к
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* График на 7 дней */}
+            <div className="bg-white rounded-2xl p-3 shadow-sm space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-gray-700">График на 7 дней</span>
+                <button
+                  onClick={() => setActiveTab('profile')}
+                  className="text-indigo-600 font-semibold"
+                >
+                  подробнее →
+                </button>
+              </div>
+              <div className="grid grid-cols-7 gap-1.5">
+                {weekDays.map((d) => {
+                  const active = d.offset === selectedDayOffset;
+                  return (
+                    <button
+                      key={d.dateStr}
+                      onClick={() => setSelectedDayOffset(d.offset)}
+                      className={`py-1.5 rounded-xl flex flex-col items-center border ${
+                        active
+                          ? 'border-indigo-500 bg-indigo-50/60'
+                          : 'border-gray-100 bg-gray-50'
+                      }`}
+                    >
+                      <span className="text-xs font-bold text-gray-800">{d.dayNum}</span>
+                      <span className="text-[10px] text-gray-400">{d.dayName}</span>
+                      <span className="text-xs text-gray-400 mt-0.5">+</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Полоски прогресса конструктора */}
+            <div className="grid grid-cols-6 gap-1.5">
+              {[
+                Boolean(selectedMain),
+                selectedCross.length > 0,
+                selectedServices.length > 0,
+                mpInstalled !== null,
+                false,
+                false,
+              ].map((done, i) => (
+                <div
+                  key={i}
+                  className={`h-1 rounded-full ${
+                    done ? 'bg-emerald-500' : i === 0 ? 'bg-indigo-600' : 'bg-gray-200'
+                  }`}
+                />
+              ))}
+            </div>
+
+            {/* Карточка конструктора встречи */}
+            <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="font-bold text-sm text-gray-900 flex items-center gap-2">
+                  <span>💳 Основной продукт</span>
+                </div>
+                {selectedMain && (
+                  <button
+                    onClick={() => setSelectedMain(null)}
+                    className="flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full text-xs font-semibold"
+                  >
+                    <span>
+                      {selectedMain.name} · {activeMainObject?.variant}
+                    </span>
+                    <span className="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center">
+                      <Check className="w-3 h-3" />
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {!selectedMain ? (
+                <div className="grid grid-cols-4 gap-2">
+                  {mainProducts.map((item) => {
+                    const basePrice = item.variants?.[0]?.price ?? 0;
+                    const hasMore = (item.variants?.length || 0) > 1;
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => handleSelectMain(item)}
+                        className="p-2 rounded-2xl border border-gray-200 hover:border-indigo-400 bg-white flex flex-col items-center justify-center text-center min-h-[64px]"
+                      >
+                        <span className="text-[11px] font-bold text-gray-900 leading-tight">
+                          {item.name}
+                        </span>
+                        <span className="text-[10px] text-gray-500 mt-1">
+                          {basePrice}₽{hasMore ? '+' : ''}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {/* Варианты тарифа основного продукта (ТР- / ТР+) */}
+                  {selectedMain.variants?.length > 1 && (
+                    <div className="flex flex-wrap gap-2">
+                      {selectedMain.variants.map((v, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => setSelectedVariantIdx(idx)}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border ${
+                            selectedVariantIdx === idx
+                              ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+                              : 'border-gray-200 text-gray-600'
+                          }`}
+                        >
+                          {v.label} {v.price}₽
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Блок Кросс-карты */}
+            {selectedMain?.show_cross && (
+              <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm text-gray-900">💎 Кросс-карты</span>
+                  <span className="text-[11px] text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full font-medium">
+                    необязательно
+                  </span>
+                </div>
+
+                {selectedCross.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedCross.map((c) => (
+                      <button
+                        key={c.id}
+                        onClick={() => toggleCrossProduct(c)}
+                        className="px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-semibold"
+                      >
+                        {c.name} · {c.price}₽ ✕
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {!showCrossPicker ? (
+                  <button
+                    onClick={() => setShowCrossPicker(true)}
+                    className="w-full py-2.5 rounded-2xl border border-dashed border-indigo-300 text-indigo-600 text-xs font-bold flex items-center justify-center gap-1"
+                  >
+                    <Plus className="w-4 h-4" /> Добавить продукт
+                  </button>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-[11px] text-gray-400">
+                      <span>ВЫБЕРИТЕ ПРОДУКТ:</span>
+                      <button
+                        onClick={() => setShowCrossPicker(false)}
+                        className="text-gray-600 font-semibold"
+                      >
+                        Отмена
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {availableCross.map((item) => {
+                        const isFocus = isItemFocusForMain(item, selectedMain.name);
+                        const isPicked = selectedCross.some((c) => c.id === item.id);
+                        return (
+                          <button
+                            key={item.id}
+                            onClick={() => toggleCrossProduct(item)}
+                            className={`p-2 rounded-2xl border text-center min-h-[54px] flex flex-col items-center justify-center ${
+                              isPicked
+                                ? 'border-emerald-500 bg-emerald-50'
+                                : isFocus
+                                ? 'border-amber-400 bg-amber-50/30'
+                                : 'border-gray-200'
+                            }`}
+                          >
+                            <span className="text-[11px] font-bold text-gray-900 leading-tight">
+                              {item.name}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Блок Услуги */}
+            {selectedMain?.show_services && (
+              <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm text-gray-900">⚙️ Услуги</span>
+                  <span className="text-[11px] text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full font-medium">
+                    необязательно
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {availableServices.map((srv) => {
+                    const isFocus = isItemFocusForMain(srv, selectedMain.name);
+                    const isPicked = selectedServices.some((s) => s.id === srv.id);
+                    const price = srv.variants?.[0]?.price ?? 0;
+                    return (
+                      <button
+                        key={srv.id}
+                        onClick={() => toggleService(srv)}
+                        className={`p-2.5 rounded-2xl border text-left flex flex-col justify-between min-h-[62px] ${
+                          isPicked
+                            ? 'border-emerald-500 bg-emerald-50'
+                            : isFocus
+                            ? 'border-amber-400 bg-white'
+                            : 'border-gray-200 bg-white'
+                        }`}
+                      >
+                        <span className="text-[11px] font-bold text-gray-900 leading-tight">
+                          {srv.name}
+                        </span>
+                        <span className="text-[10px] text-gray-500 mt-1">
+                          {price === 0 ? 'бесплатно' : `${price}₽`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Блок МП (Android / iOS) */}
+            {selectedMain?.show_mp && (
+              <div className="bg-white rounded-3xl p-4 shadow-sm space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm text-gray-900">📱 МП</span>
+                  <div className="flex bg-gray-100 rounded-xl p-0.5 text-xs font-semibold">
+                    {['Android', 'iOS'].map((os) => (
+                      <button
+                        key={os}
+                        onClick={() => setMpPlatform(os)}
+                        className={`px-4 py-1 rounded-lg ${
+                          mpPlatform === os ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500'
+                        }`}
+                      >
+                        {os}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => setMpInstalled(true)}
+                    className={`py-2 rounded-xl text-xs font-semibold border ${
+                      mpInstalled === true
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
+                        : 'bg-gray-50 border-gray-200 text-gray-700'
+                    }`}
+                  >
+                    Установил
+                  </button>
+                  <button
+                    onClick={() => setMpInstalled(false)}
+                    className={`py-2 rounded-xl text-xs font-semibold border ${
+                      mpInstalled === false
+                        ? 'bg-amber-50 border-amber-500 text-amber-700'
+                        : 'bg-gray-50 border-gray-200 text-gray-700'
+                    }`}
+                  >
+                    Не установил
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Подсказка УПУЩЕНО при заполнении */}
+            {selectedMain && calcResult.missed.length > 0 && (
+              <div className="bg-amber-50/70 border border-dashed border-amber-300 rounded-2xl p-3 space-y-1">
+                <div className="text-[11px] font-bold text-amber-700 uppercase">Упущено</div>
+                {calcResult.missed.slice(0, 4).map((m, idx) => (
+                  <div key={idx} className="flex justify-between text-xs text-gray-700">
+                    <span>
+                      <strong>{m.name}</strong> · не оформили
+                    </span>
+                    <span className="text-amber-600 font-semibold">+{m.price} ₽</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Итоговая сумма и кнопка сохранения */}
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-sm text-gray-500">Сумма:</span>
+                <span className="text-2xl font-extrabold text-[#15803D]">
+                  {calcResult.total.toLocaleString('ru-RU')} ₽
+                </span>
+              </div>
+
+              <button
+                onClick={handleSaveMeeting}
+                disabled={
+                  !selectedMain || (selectedMain.show_mp && mpInstalled === null)
+                }
+                className={`w-full py-3.5 rounded-2xl font-bold text-sm transition ${
+                  !selectedMain || (selectedMain.show_mp && mpInstalled === null)
+                    ? 'bg-gray-200 text-gray-500'
+                    : 'bg-[#4F46E5] text-white shadow-md'
+                }`}
+              >
+                {!selectedMain
+                  ? 'Выберите продукт'
+                  : selectedMain.show_mp && mpInstalled === null
+                  ? 'Отметьте установку МП'
+                  : 'Сохранить встречу'}
+              </button>
+            </div>
+
+            {/* Сегодняшние встречи */}
+            <div className="pt-2 space-y-3">
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                📋 Сегодняшние встречи
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setReportSubTab('meetings')}
+                  className={`px-4 py-1.5 rounded-full text-xs font-semibold border ${
+                    reportSubTab === 'meetings'
+                      ? 'border-indigo-500 text-indigo-600 bg-indigo-50/50'
+                      : 'border-gray-200 bg-white text-gray-600'
+                  }`}
+                >
+                  Встречи
+                </button>
+                <button
+                  onClick={() => setReportSubTab('summary')}
+                  className={`px-4 py-1.5 rounded-full text-xs font-semibold border ${
+                    reportSubTab === 'summary'
+                      ? 'border-indigo-500 text-indigo-600 bg-indigo-50/50'
+                      : 'border-gray-200 bg-white text-gray-600'
+                  }`}
+                >
+                  Итоги дня
+                </button>
+              </div>
+
+              {reportSubTab === 'summary' ? (
+                <div className="bg-white rounded-2xl p-4 shadow-sm space-y-1.5 text-xs">
+                  <div className="font-bold text-sm text-gray-900">
+                    Итоги за {targetDateStr}
+                  </div>
+                  <div>Проведено встреч: {myTodayMeetings.length}</div>
+                  <div>Заработок за день: {todaySum} ₽</div>
+                  <div>
+                    Потенциал (с учётом упущенного):{' '}
+                    {myTodayMeetings.reduce((a, m) => a + Number(m.potential_amount || 0), 0)} ₽
+                  </div>
+                </div>
+              ) : myTodayMeetings.length === 0 ? (
+                <div className="text-center text-gray-400 text-sm py-8">
+                  Встреч пока нет
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {myTodayMeetings.map((m) => (
+                    <div
+                      key={m.id}
+                      className="bg-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between"
+                    >
+                      <div>
+                        <div className="font-bold text-sm text-gray-900">
+                          {m.main_product?.name} ({m.main_product?.variant})
+                        </div>
+                        {m.cross_products?.length > 0 && (
+                          <div className="text-xs text-gray-500">
+                            + {m.cross_products.map((c) => c.name).join(', ')}
+                          </div>
+                        )}
+                      </div>
+                      <div className="font-extrabold text-emerald-700 text-base">
+                        {m.total_amount} ₽
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </main>
+        )}
+
+        {/* ==================== 2. ВКЛАДКА «ИНФО» ==================== */}
+        {activeTab === 'info' && (
+          <main className="p-4 space-y-4">
+            <div className="flex items-center justify-between">
+              <h1 className="text-xl font-bold">Чаты</h1>
+              {isAdminOrTL && (
+                <button
+                  onClick={() => setShowAdmin(true)}
+                  className="px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-600 text-xs font-semibold"
+                >
+                  + Пост
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-3">
+              <div className="bg-white rounded-2xl p-3.5 shadow-sm flex items-center gap-3">
+                <div className="w-11 h-11 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center">
+                  <Megaphone className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="font-bold text-sm">Канал команды</div>
+                  <div className="text-xs text-gray-500">
+                    Посты и итоги от руководителя
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl p-3.5 shadow-sm flex items-center gap-3">
+                <div className="w-11 h-11 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="font-bold text-sm">
+                    Команда {profile?.full_name || 'ЛЦ'}
+                  </div>
+                  <div className="text-xs text-gray-500">
+                    Участников: {profiles.length}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Лента объявлений */}
+            <div className="space-y-2.5 pt-2">
+              <div className="text-xs font-bold text-gray-400 uppercase">
+                Последние публикации
+              </div>
+              {posts.length === 0 ? (
+                <div className="bg-white rounded-2xl p-6 text-center text-xs text-gray-400">
+                  Сообщений пока нет
+                </div>
+              ) : (
+                posts.map((p) => (
+                  <div key={p.id} className="bg-white rounded-2xl p-4 shadow-sm space-y-1">
+                    <div className="text-[11px] text-indigo-600 font-semibold">
+                      {p.channel}
+                    </div>
+                    <div className="font-bold text-sm text-gray-900">{p.title}</div>
+                    <p className="text-xs text-gray-600 whitespace-pre-line">{p.body}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </main>
+        )}
+
+        {/* ==================== 3. ВКЛАДКА «ТОП» ==================== */}
+        {activeTab === 'top' && (
+          <main className="p-4 space-y-4">
+            <div className="bg-white p-1 rounded-2xl grid grid-cols-2 shadow-sm">
+              <button
+                onClick={() => setTopSubTab('plans')}
+                className={`py-2 rounded-xl text-xs font-bold ${
+                  topSubTab === 'plans' ? 'bg-indigo-50 text-indigo-600' : 'text-gray-500'
+                }`}
+              >
+                Планы
+              </button>
+              <button
+                onClick={() => setTopSubTab('nominations')}
+                className={`py-2 rounded-xl text-xs font-bold ${
+                  topSubTab === 'nominations'
+                    ? 'bg-indigo-50 text-indigo-600'
+                    : 'text-gray-500'
+                }`}
+              >
+                Номинации
+              </button>
+            </div>
+
+            {topSubTab === 'plans' ? (
+              <div className="space-y-3">
+                <div>
+                  <h2 className="text-lg font-bold">Рейтинг по планам</h2>
+                  <p className="text-xs text-gray-500">
+                    Максимум 27 · минимум -27 баллов
+                  </p>
+                </div>
+
+                {profiles.map((emp, idx) => {
+                  const empMeetings = meetings.filter((m) => m.user_id === emp.id);
+                  const empSum = empMeetings.reduce(
+                    (a, m) => a + Number(m.total_amount || 0),
+                    0
+                  );
+                  const empPoints = shifts
+                    .filter((s) => s.user_id === emp.id)
+                    .reduce((a, s) => a + Number(s.plan_points || 0), 0);
+                  const canSeeSum = !emp.hide_earnings || isAdminOrTL || emp.id === profile?.id;
+
+                  return (
+                    <div
+                      key={emp.id}
+                      className="bg-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 font-bold text-xs flex items-center justify-center">
+                          {idx + 1}
+                        </div>
+                        <div className="w-10 h-10 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center">
+                          {getInitials(emp.full_name)}
+                        </div>
+                        <div>
+                          <div className="font-bold text-sm text-gray-900">
+                            {emp.full_name}
+                          </div>
+                          <div className="text-xs text-gray-500 mt-0.5">
+                            {empMeetings.length} встр. ·{' '}
+                            {canSeeSum ? `${empSum.toLocaleString('ru-RU')} ₽` : 'скрыто'}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div
+                          className={`font-extrabold text-lg ${
+                            empPoints >= 0 ? 'text-emerald-600' : 'text-red-500'
+                          }`}
+                        >
+                          {empPoints}
+                        </div>
+                        <div className="text-[10px] text-gray-400">из 27</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {/* Фильтр ЛЦ */}
+                <div className="flex gap-1.5 overflow-x-auto pb-1">
+                  {['Все ЛЦ', ...new Set(profiles.map((p) => p.lc_name).filter(Boolean))].map(
+                    (lc) => (
+                      <button
+                        key={lc}
+                        onClick={() => setSelectedLC(lc)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                          selectedLC === lc
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-white text-gray-600'
+                        }`}
+                      >
+                        {lc}
+                      </button>
+                    )
+                  )}
+                </div>
+
+                {/* Карточки номинаций */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  {[
+                    {
+                      title: 'Золотая смена',
+                      desc: 'Максимальный заработок',
+                      color: 'bg-amber-50/70',
+                      badge: 'bg-amber-100 text-amber-800',
+                      metric: (u) =>
+                        meetings
+                          .filter((m) => m.user_id === u.id)
+                          .reduce((a, m) => a + Number(m.total_amount || 0), 0),
+                      suffix: ' ₽',
+                    },
+                    {
+                      title: 'Спидстер',
+                      desc: 'Больше всего встреч',
+                      color: 'bg-sky-50/70',
+                      badge: 'bg-sky-100 text-sky-800',
+                      metric: (u) => meetings.filter((m) => m.user_id === u.id).length,
+                      suffix: ' встр.',
+                    },
+                    {
+                      title: 'Лимит-мастер',
+                      desc: 'Кредитные лимиты',
+                      color: 'bg-purple-50/70',
+                      badge: 'bg-purple-100 text-purple-800',
+                      metric: (u) =>
+                        meetings
+                          .filter((m) => m.user_id === u.id)
+                          .filter((m) =>
+                            m.cross_products?.some((c) => c.name === 'Кредитный лимит')
+                          ).length,
+                      suffix: ' шт.',
+                    },
+                    {
+                      title: 'Машина продаж',
+                      desc: 'Лучшая одиночная встреча',
+                      color: 'bg-rose-50/70',
+                      badge: 'bg-rose-100 text-rose-800',
+                      metric: (u) =>
+                        Math.max(
+                          0,
+                          ...meetings
+                            .filter((m) => m.user_id === u.id)
+                            .map((m) => Number(m.total_amount || 0))
+                        ),
+                      suffix: ' ₽',
+                    },
+                  ].map((nom, idx) => {
+                    const ranked = profiles
+                      .filter((p) => selectedLC === 'Все ЛЦ' || p.lc_name === selectedLC)
+                      .map((u) => ({ user: u, val: nom.metric(u) }))
+                      .sort((a, b) => b.val - a.val);
+                    const leader = ranked[0];
+
+                    return (
+                      <div
+                        key={idx}
+                        className={`${nom.color} rounded-2xl p-3 border border-white shadow-sm space-y-2`}
+                      >
+                        <div>
+                          <div className="text-[11px] text-gray-500">{nom.title}</div>
+                          <div className="font-bold text-sm text-gray-900 truncate">
+                            {leader?.user?.full_name || '—'}
+                          </div>
+                          <div className="text-[10px] text-gray-400">{nom.desc}</div>
+                        </div>
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-lg text-xs font-extrabold ${nom.badge}`}
+                        >
+                          {(leader?.val || 0).toLocaleString('ru-RU')}
+                          {nom.suffix}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </main>
+        )}
+
+        {/* ==================== 4. ВКЛАДКА «КРОСС» ==================== */}
+        {activeTab === 'cross' && (
+          <main className="p-4 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-gray-600 uppercase">
+                📋 Кросс-продажи
+              </h2>
+              <select
+                value={crossEmployeeFilter}
+                onChange={(e) => setCrossEmployeeFilter(e.target.value)}
+                className="bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold"
+              >
+                <option value="ALL">Все сотрудники</option>
+                {profiles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.full_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-3">
+              {meetings
+                .filter(
+                  (m) =>
+                    crossEmployeeFilter === 'ALL' || m.user_id === crossEmployeeFilter
+                )
+                .map((m) => {
+                  const author = profiles.find((p) => p.id === m.user_id);
+                  return (
+                    <div
+                      key={m.id}
+                      className="bg-white rounded-3xl p-4 shadow-sm space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">
+                            {getInitials(author?.full_name)}
+                          </div>
+                          <div>
+                            <div className="font-bold text-sm text-emerald-700">
+                              {author?.full_name || 'Сотрудник'}
+                            </div>
+                            <div className="text-[10px] text-gray-400">
+                              {m.meeting_date}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-md bg-gray-800 text-white text-[10px] font-bold">
+                          BASE
+                        </span>
+                      </div>
+
+                      <div className="space-y-1 text-sm">
+                        <div className="font-bold text-gray-900">
+                          {m.main_product?.name} {m.main_product?.variant}
+                        </div>
+                        {m.cross_products?.map((c, idx) => (
+                          <div key={idx} className="text-xs text-gray-700">
+                            <span className="text-gray-400 mr-1.5">0{idx + 1}</span>
+                            {c.name}
+                          </div>
+                        ))}
+                        {m.services?.map((s, idx) => (
+                          <div key={idx} className="text-xs text-gray-700">
+                            <span className="text-gray-400 mr-1.5">•</span>
+                            {s.name}
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Блок УПУЩЕНО */}
+                      {m.missed_items?.length > 0 && (
+                        <div className="bg-amber-50/70 border border-dashed border-amber-300 rounded-2xl p-3 space-y-1">
+                          <div className="text-[10px] font-bold text-amber-600 uppercase">
+                            Упущено
+                          </div>
+                          {m.missed_items.map((miss, idx) => (
+                            <div
+                              key={idx}
+                              className="flex justify-between text-xs text-gray-700"
+                            >
+                              <span>{miss.name}</span>
+                              <span className="text-amber-600 font-bold">
+                                +{miss.price} ₽
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Потенциал и итог */}
+                      <div className="flex items-center justify-end gap-3 pt-1 border-t border-gray-50">
+                        <span className="text-xs text-gray-400">
+                          ПОТЕНЦИАЛ{' '}
+                          <strong className="text-amber-500">
+                            ~{m.potential_amount} ₽
+                          </strong>
+                        </span>
+                        <span className="text-xl font-extrabold text-emerald-700">
+                          {m.total_amount} ₽
+                        </span>
+                      </div>
+
+                      {/* Реакции */}
+                      <div className="flex items-center gap-1.5">
+                        {['🔥', '👏', '💪'].map((emoji) => (
+                          <button
+                            key={emoji}
+                            onClick={() => handleAddReaction(m, emoji)}
+                            className="px-2.5 py-1 rounded-full bg-gray-50 border border-gray-200 text-xs"
+                          >
+                            {emoji} {m.reactions?.[emoji] || ''}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Комментарии */}
+                      {m.comments?.length > 0 && (
+                        <div className="space-y-1 bg-gray-50 rounded-xl p-2.5">
+                          {m.comments.map((cm, idx) => (
+                            <div key={idx} className="text-xs">
+                              <strong className="text-gray-800">{cm.author}:</strong>{' '}
+                              <span className="text-gray-600">{cm.text}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          placeholder="Сообщение..."
+                          value={commentDrafts[m.id] || ''}
+                          onChange={(e) =>
+                            setCommentDrafts((prev) => ({
+                              ...prev,
+                              [m.id]: e.target.value,
+                            }))
+                          }
+                          className="flex-1 bg-gray-100 rounded-full px-3.5 py-1.5 text-xs"
+                        />
+                        <button
+                          onClick={() => handleAddComment(m)}
+                          className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-indigo-600"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          </main>
+        )}
+
+        {/* ==================== 5. ВКЛАДКА «ПРОФИЛЬ» ==================== */}
+        {activeTab === 'profile' && (
+          <main className="p-4 space-y-4">
+            <div className="bg-white rounded-3xl p-5 shadow-sm space-y-3">
+              <div className="w-16 h-16 rounded-full bg-indigo-600 text-white font-bold text-xl flex items-center justify-center">
+                {getInitials(profile?.full_name)}
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">{profile?.full_name}</h2>
+                <p className="text-xs text-gray-500">
+                  {profile?.position_title} · {profile?.lc_name}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-gray-100 text-center">
+                <div>
+                  <div className="text-xs text-gray-400">Заработок</div>
+                  <div className="font-extrabold text-lg text-gray-900">
+                    {monthSum.toLocaleString('ru-RU')} ₽
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-gray-400">Встречи</div>
+                  <div className="font-extrabold text-lg text-gray-900">
+                    {myMeetings.length}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Моя неделя (график смен) */}
+            <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="font-bold text-sm flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-indigo-600" /> Моя неделя
+                </div>
+                <span className="text-[11px] text-amber-600 font-semibold">
+                  нажмите на день
+                </span>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1.5">
+                {weekDays.map((d) => {
+                  const sh = shifts.find(
+                    (s) => s.user_id === session.user.id && s.shift_date === d.dateStr
+                  );
+                  const st = sh?.status || 'empty';
+                  return (
+                    <button
+                      key={d.dateStr}
+                      onClick={() => handleToggleShift(d.dateStr)}
+                      className={`py-2 rounded-xl border flex flex-col items-center ${
+                        st === 'worked'
+                          ? 'border-emerald-500 bg-emerald-50'
+                          : st === 'scheduled'
+                          ? 'border-indigo-500 bg-indigo-50'
+                          : 'border-dashed border-amber-300 bg-amber-50/40'
+                      }`}
+                    >
+                      <span className="text-[10px] text-gray-400">{d.dayName}</span>
+                      <span className="text-xs font-bold">{d.dayNum}</span>
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full mt-1 ${
+                          st === 'worked'
+                            ? 'bg-emerald-500'
+                            : st === 'scheduled'
+                            ? 'bg-indigo-500'
+                            : 'bg-amber-400'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex justify-center gap-4 text-[10px] text-gray-500">
+                <span>🟢 отработано</span>
+                <span>🟣 смена</span>
+                <span>🟠 не заполнено</span>
+              </div>
+            </div>
+
+            {/* Достижения */}
+            <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
+              <div className="font-bold text-sm flex items-center gap-1.5">
+                <Award className="w-4 h-4 text-indigo-600" /> Достижения
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {[
+                  {
+                    name: 'Брокер',
+                    desc: 'Брокерские счета',
+                    cur: myMeetings.filter((m) =>
+                      m.services?.some((s) => s.name.includes('БС'))
+                    ).length,
+                    goal: 10,
+                  },
+                  {
+                    name: 'Лимит',
+                    desc: 'Кредитные лимиты',
+                    cur: myMeetings.filter((m) =>
+                      m.cross_products?.some((c) => c.name === 'Кредитный лимит')
+                    ).length,
+                    goal: 10,
+                  },
+                  {
+                    name: 'Розыскник',
+                    desc: 'Розыск авто',
+                    cur: myMeetings.filter((m) => m.main_product?.name === 'Розыск Авто')
+                      .length,
+                    goal: 1,
+                  },
+                  {
+                    name: 'Нянька',
+                    desc: 'Кросс детских',
+                    cur: myMeetings.filter((m) =>
+                      m.cross_products?.some((c) => c.name.includes('детская'))
+                    ).length,
+                    goal: 5,
+                  },
+                ].map((ach, idx) => (
+                  <div key={idx} className="bg-gray-50 rounded-2xl p-3 space-y-1.5">
+                    <div className="text-[10px] text-gray-400">{ach.desc}</div>
+                    <div className="font-bold text-sm">{ach.name}</div>
+                    <div className="text-xs text-gray-600">
+                      <strong>{ach.cur}</strong> из {ach.goal} до бронзы
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Настройки профиля */}
+            <div className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
+              <div className="font-bold text-sm">⚙️ Настройки профиля</div>
+
+              <div className="flex items-center justify-between py-1">
+                <div className="flex items-center gap-2.5">
+                  <MapPin className="w-4 h-4 text-gray-400" />
+                  <div>
+                    <div className="text-xs font-bold">Ближайшее метро</div>
+                    <div className="text-[11px] text-gray-400">
+                      {profile?.metro || 'Не указано'}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={async () => {
+                    const m = prompt('Укажите станцию метро:', profile?.metro || '');
+                    if (m !== null) {
+                      await supabase
+                        .from('profiles')
+                        .update({ metro: m })
+                        .eq('id', session.user.id);
+                      await loadAllData(session.user.id);
+                    }
+                  }}
+                  className="text-xs text-indigo-600 font-semibold"
+                >
+                  Изменить
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between py-1 border-t border-gray-100">
+                <div className="flex items-center gap-2.5">
+                  <EyeOff className="w-4 h-4 text-gray-400" />
+                  <div>
+                    <div className="text-xs font-bold">Скрыть заработок</div>
+                    <div className="text-[10px] text-gray-400">
+                      Руководители и админы видят всегда
+                    </div>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(profile?.hide_earnings)}
+                  onChange={async (e) => {
+                    await supabase
+                      .from('profiles')
+                      .update({ hide_earnings: e.target.checked })
+                      .eq('id', session.user.id);
+                    await loadAllData(session.user.id);
+                  }}
+                  className="w-4 h-4 accent-indigo-600"
+                />
+              </div>
+            </div>
+          </main>
+        )}
+
+        {/* Нижняя панель навигации (5 вкладок) */}
+        <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 z-30">
+          <div className="max-w-md mx-auto grid grid-cols-5 py-2">
+            {[
+              { id: 'report', label: 'Отчёт', icon: FileText },
+              { id: 'info', label: 'Инфо', icon: BarChart2 },
+              { id: 'top', label: 'Топ', icon: Trophy },
+              { id: 'cross', label: 'Кросс', icon: Users },
+              { id: 'profile', label: 'Профиль', icon: User },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  className={`flex flex-col items-center gap-0.5 ${
+                    active ? 'text-[#4F46E5]' : 'text-gray-400'
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  <span className="text-[10px] font-semibold">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        {/* Модальное окно Администратора */}
+        {showAdmin && (
+          <AdminModal
+            onClose={() => setShowAdmin(false)}
+            catalog={catalog}
+            profiles={profiles}
+            meetings={meetings}
+            onRefreshAll={() => loadAllData(session.user.id)}
+          />
+        )}
       </div>
     </div>
-  )
+  );
 }
