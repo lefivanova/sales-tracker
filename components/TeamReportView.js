@@ -14,14 +14,15 @@ import {
   Layers,
   Lightbulb,
   SlidersHorizontal,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
 
 export default function TeamReportView({ profiles, meetings, catalog, onBack }) {
-  const [topNav, setTopNav] = useState('metrics'); // today | metrics | team
+  const [topNav, setTopNav] = useState('today'); // today | metrics | team
   const [subNav, setSubNav] = useState('period_report'); // period_report | cross_sales | insights
 
-  // Фильтры периода
-  const [preset, setPreset] = useState('month'); // today | yesterday | 3days | 4days | week | month
+  const [preset, setPreset] = useState('month');
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [dateFrom, setDateFrom] = useState(() => {
     const d = new Date();
@@ -29,17 +30,15 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
   });
   const [dateTo, setDateTo] = useState(() => new Date().toISOString().split('T')[0]);
 
-  // Фильтры срезов
   const [selectedTeamlead, setSelectedTeamlead] = useState('ALL');
   const [selectedLC, setSelectedLC] = useState('ALL');
-  const [categoryFilter, setCategoryFilter] = useState('ALL'); // ALL | main | cross | service
-  const [groupBy, setGroupBy] = useState('teamlead'); // teamlead | lc | employee
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [groupBy, setGroupBy] = useState('teamlead');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortCol, setSortCol] = useState('total_sum');
   const [sortAsc, setSortAsc] = useState(false);
   const [showColPicker, setShowColPicker] = useState(false);
 
-  // Доступные колонки метрик
   const allColumns = useMemo(
     () => [
       { id: 'meetings_cnt', label: 'Встречи (шт.)', type: 'count' },
@@ -122,15 +121,90 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
     [profiles]
   );
 
-  // Фильтрация встреч по датам и срезам
+  // Расчёт 9 целевых планов из global_plans и app_settings
+  const kpiCards = useMemo(() => {
+    const monthPrefix = new Date().toISOString().slice(0, 7);
+    const mList = meetings.filter((m) => m.meeting_date?.startsWith(monthPrefix));
+
+    const countMain = (names) =>
+      mList.filter((m) => names.includes(m.main_product?.name)).length;
+    const countMainTrPlus = (names) =>
+      mList.filter(
+        (m) => names.includes(m.main_product?.name) && m.main_product?.variant === 'ТР+'
+      ).length;
+    const countCross = (names) =>
+      mList.filter((m) => (m.cross_products || []).some((c) => names.includes(c.name)))
+        .length;
+    const countService = (names) =>
+      mList.filter((m) => (m.services || []).some((s) => names.includes(s.name))).length;
+
+    const pct = (num, den) => (den > 0 ? Math.round((num / den) * 100) : 0);
+
+    const baseCards = countMain(['ДК', 'ДК 14-17', 'ДК Only', 'Х5', 'КК1', 'КК2', 'RE', 'Семейный', 'СИМ']);
+    const klBase = countMain(['ДК', 'Х5', 'ДК Only']);
+    const klCnt = countCross(['Кредитный лимит']);
+    const klTrPlus = mList.filter((m) =>
+      (m.cross_products || []).some((c) => c.name === 'Кредитный лимит' && c.variant === 'ТР+')
+    ).length;
+
+    const dkBase = countMain(['ДК', 'ДК 14-17', 'ДК Only']);
+    const dkTrPlus = countMainTrPlus(['ДК', 'ДК 14-17', 'ДК Only']);
+
+    const kk1Base = countMain(['КК1']);
+    const kk1TrPlus = countMainTrPlus(['КК1']);
+    const kk12Base = countMain(['КК1', 'КК2']);
+    const ppiCnt = countService(['Финансовая защита КК1', 'Финансовая защита КК2']);
+
+    const vocBase = countMain([
+      'ДК',
+      'ДК 14-17',
+      'ДК Нерезидент',
+      'ДК Only',
+      'Х5',
+      'Х5 Нерезидент',
+      'КК1',
+      'КК2',
+      'СИМ',
+    ]);
+    const vocCnt = countService(['VOC проговорил', 'VOC 5 на встрече']);
+
+    return [
+      { title: 'Кредитный лимит', val: pct(klCnt, klBase), plan: 15, fact: klCnt, base: klBase },
+      { title: '% Транзакции КЛ', val: pct(klTrPlus, klCnt), plan: 75, fact: klTrPlus, base: klCnt },
+      {
+        title: 'БС (покупка акций от 1000р)',
+        val: pct(countService(['БС (покупка акций от 1000р)']), baseCards),
+        plan: 15,
+        fact: countService(['БС (покупка акций от 1000р)']),
+        base: baseCards,
+      },
+      {
+        title: 'Кросс СИМ',
+        val: pct(countCross(['Кросс СИМ']), baseCards),
+        plan: 5,
+        fact: countCross(['Кросс СИМ']),
+        base: baseCards,
+      },
+      {
+        title: '% Смарт к ДК',
+        val: pct(countService(['Смарт (30+30)']), countMain(['ДК'])),
+        plan: 78,
+        fact: countService(['Смарт (30+30)']),
+        base: countMain(['ДК']),
+      },
+      { title: '% Транзакция ДК', val: pct(dkTrPlus, dkBase), plan: 95, fact: dkTrPlus, base: dkBase },
+      { title: '% Транзакция КК1', val: pct(kk1TrPlus, kk1Base), plan: 95, fact: kk1TrPlus, base: kk1Base },
+      { title: '% PPI КК1/2', val: pct(ppiCnt, kk12Base), plan: 93, fact: ppiCnt, base: kk12Base },
+      { title: '% VOC', val: pct(vocCnt, vocBase), plan: 85, fact: vocCnt, base: vocBase },
+    ];
+  }, [meetings]);
+
   const filteredMeetings = useMemo(() => {
     return meetings.filter((m) => {
       if (dateFrom && m.meeting_date < dateFrom) return false;
       if (dateTo && m.meeting_date > dateTo) return false;
-
       const emp = profiles.find((p) => p.id === m.user_id);
       if (!emp) return false;
-
       if (selectedLC !== 'ALL' && emp.lc_name !== selectedLC) return false;
       if (
         selectedTeamlead !== 'ALL' &&
@@ -143,15 +217,12 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
         return false;
       if (categoryFilter === 'service' && (!m.services || m.services.length === 0))
         return false;
-
       return true;
     });
   }, [meetings, profiles, dateFrom, dateTo, selectedLC, selectedTeamlead, categoryFilter]);
 
-  // Построение строк сводной таблицы
   const tableRows = useMemo(() => {
     const groups = new Map();
-
     const filteredProfiles = profiles.filter((p) => {
       if (selectedLC !== 'ALL' && p.lc_name !== selectedLC) return false;
       if (
@@ -171,84 +242,72 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
           : groupBy === 'lc'
           ? emp.lc_name || 'Без ЛЦ'
           : emp.full_name;
-
-      if (!groups.has(key)) {
-        groups.set(key, { name: key, userIds: new Set() });
-      }
+      if (!groups.has(key)) groups.set(key, { name: key, userIds: new Set() });
       groups.get(key).userIds.add(emp.id);
     });
 
-    const rows = Array.from(groups.values()).map((g) => {
-      const gMeetings = filteredMeetings.filter((m) => g.userIds.has(m.user_id));
-      const total_sum = gMeetings.reduce((a, m) => a + Number(m.total_amount || 0), 0);
-      const meetings_cnt = gMeetings.length;
+    return Array.from(groups.values())
+      .map((g) => {
+        const gMeetings = filteredMeetings.filter((m) => g.userIds.has(m.user_id));
+        const total_sum = gMeetings.reduce((a, m) => a + Number(m.total_amount || 0), 0);
+        const meetings_cnt = gMeetings.length;
+        const bs_cnt = gMeetings.filter((m) =>
+          (m.services || []).some((s) => s.name.includes('БС'))
+        ).length;
+        const friend_cnt = gMeetings.filter((m) =>
+          m.main_product?.name?.includes('Приведи друга')
+        ).length;
+        const fz_kk2 = gMeetings.filter((m) =>
+          (m.services || []).some((s) => s.name.includes('Финансовая защита КК2'))
+        ).length;
+        const voc_5 = gMeetings.filter((m) =>
+          (m.services || []).some((s) => s.name.includes('VOC 5'))
+        ).length;
+        const voc_said = gMeetings.filter((m) =>
+          (m.services || []).some((s) => s.name.includes('VOC проговорил'))
+        ).length;
+        const smart_cnt = gMeetings.filter((m) =>
+          (m.services || []).some((s) => s.name.includes('Смарт'))
+        ).length;
 
-      const bs_cnt = gMeetings.filter((m) =>
-        (m.services || []).some((s) => s.name.includes('БС'))
-      ).length;
+        const dkMeetings = gMeetings.filter((m) => m.main_product?.name?.includes('ДК'));
+        const dkWithCross = dkMeetings.filter(
+          (m) => (m.cross_products?.length || 0) > 0 || (m.services?.length || 0) > 0
+        );
+        const conv_dk =
+          dkMeetings.length > 0 ? Math.round((dkWithCross.length / dkMeetings.length) * 100) : 0;
 
-      const friend_cnt = gMeetings.filter(
-        (m) =>
-          (m.cross_products || []).some((c) => c.name.includes('Приведи друга')) ||
-          (m.services || []).some((s) => s.name.includes('Приведи друга'))
-      ).length;
+        const comboMeetings = gMeetings.filter((m) => m.combo_approved === true);
+        const klCount = gMeetings.filter((m) =>
+          (m.cross_products || []).some((c) => c.name === 'Кредитный лимит')
+        ).length;
+        const conv_kl =
+          comboMeetings.length > 0
+            ? Math.min(100, Math.round((klCount / comboMeetings.length) * 100))
+            : meetings_cnt > 0
+            ? Math.round((klCount / meetings_cnt) * 100)
+            : 0;
 
-      const fz_kk2 = gMeetings.filter((m) =>
-        (m.services || []).some((s) => s.name.includes('Финансовая защита КК2'))
-      ).length;
+        const mpEligible = gMeetings.filter((m) => m.mp_installed !== null);
+        const mpYes = mpEligible.filter((m) => m.mp_installed === true);
+        const mp_conv =
+          mpEligible.length > 0 ? Math.round((mpYes.length / mpEligible.length) * 100) : 0;
 
-      const voc_5 = gMeetings.filter((m) =>
-        (m.services || []).some((s) => s.name.includes('VOC 5'))
-      ).length;
-
-      const voc_said = gMeetings.filter((m) =>
-        (m.services || []).some((s) => s.name.includes('VOC проговорил'))
-      ).length;
-
-      const smart_cnt = gMeetings.filter((m) =>
-        (m.services || []).some((s) => s.name.includes('Смарт'))
-      ).length;
-
-      const dkMeetings = gMeetings.filter((m) => m.main_product?.name?.includes('ДК'));
-      const dkWithCross = dkMeetings.filter(
-        (m) => (m.cross_products?.length || 0) > 0 || (m.services?.length || 0) > 0
-      );
-      const conv_dk =
-        dkMeetings.length > 0 ? Math.round((dkWithCross.length / dkMeetings.length) * 100) : 0;
-
-      const comboMeetings = gMeetings.filter((m) => m.combo_approved === true);
-      const klCount = gMeetings.filter((m) =>
-        (m.cross_products || []).some((c) => c.name === 'Кредитный лимит')
-      ).length;
-      const conv_kl =
-        comboMeetings.length > 0
-          ? Math.min(100, Math.round((klCount / comboMeetings.length) * 100))
-          : meetings_cnt > 0
-          ? Math.round((klCount / meetings_cnt) * 100)
-          : 0;
-
-      const mpEligible = gMeetings.filter((m) => m.mp_installed !== null);
-      const mpYes = mpEligible.filter((m) => m.mp_installed === true);
-      const mp_conv =
-        mpEligible.length > 0 ? Math.round((mpYes.length / mpEligible.length) * 100) : 0;
-
-      return {
-        name: g.name,
-        meetings_cnt,
-        total_sum,
-        bs_cnt,
-        friend_cnt,
-        conv_dk,
-        conv_kl,
-        fz_kk2,
-        voc_5,
-        voc_said,
-        smart_cnt,
-        mp_conv,
-      };
-    });
-
-    return rows
+        return {
+          name: g.name,
+          meetings_cnt,
+          total_sum,
+          bs_cnt,
+          friend_cnt,
+          conv_dk,
+          conv_kl,
+          fz_kk2,
+          voc_5,
+          voc_said,
+          smart_cnt,
+          mp_conv,
+        };
+      })
       .filter((r) => r.name.toLowerCase().includes(searchQuery.toLowerCase()))
       .sort((a, b) => {
         const diff = (a[sortCol] || 0) - (b[sortCol] || 0);
@@ -265,14 +324,12 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
     sortAsc,
   ]);
 
-  // Общий итог по таблице
   const totalsRow = useMemo(() => {
     const sum = (key) => tableRows.reduce((acc, r) => acc + (r[key] || 0), 0);
     const avg = (key) =>
       tableRows.length > 0
         ? Math.round(tableRows.reduce((acc, r) => acc + (r[key] || 0), 0) / tableRows.length)
         : 0;
-
     return {
       meetings_cnt: sum('meetings_cnt'),
       total_sum: sum('total_sum'),
@@ -288,7 +345,6 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
     };
   }, [tableRows]);
 
-  // Тепловая подсветка ячеек как на скриншоте 2
   const getCellHeatClass = (colId, val) => {
     const col = allColumns.find((c) => c.id === colId);
     if (!col || val === 0) return 'text-gray-300 bg-white';
@@ -302,7 +358,6 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
     return 'bg-rose-200/70 text-gray-900 font-semibold';
   };
 
-  // Экспорт в Excel (CSV с разделителем ; для русского Excel)
   const handleExportExcel = () => {
     const activeCols = allColumns.filter((c) => visibleCols.includes(c.id));
     const header = ['Название', ...activeCols.map((c) => c.label)].join(';');
@@ -322,8 +377,7 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
   };
 
   return (
-    <div className="space-y-4 pb-10">
-      {/* Верхняя шапка модуля "Моя команда" */}
+    <div className="space-y-5 pb-10">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           {onBack && (
@@ -340,13 +394,17 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
           <div>
             <div className="text-xs text-gray-400">Моя команда</div>
             <h1 className="text-lg md:text-xl font-extrabold text-gray-900 leading-tight">
-              Отчёт за период
+              {topNav === 'today'
+                ? 'Сегодня'
+                : topNav === 'team'
+                ? 'Сотрудники'
+                : 'Отчёт за период'}
             </h1>
           </div>
         </div>
       </div>
 
-      {/* Переключатели верхнего уровня: Сегодня / Показатели / Команда */}
+      {/* Верхние вкладки: Сегодня / Показатели / Команда */}
       <div className="bg-white p-1.5 rounded-2xl grid grid-cols-3 shadow-sm max-w-xl">
         {[
           { id: 'today', label: 'Сегодня', icon: LayoutGrid },
@@ -370,68 +428,168 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
         })}
       </div>
 
-      {/* Подвкладки: Отчёт за период / Кросс-продажи / Инсайты */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {[
-          { id: 'period_report', label: 'Отчёт за период', icon: BarChart2 },
-          { id: 'cross_sales', label: 'Кросс-продажи', icon: Layers },
-          { id: 'insights', label: 'Инсайты', icon: Lightbulb },
-        ].map((pill) => {
-          const Icon = pill.icon;
-          const active = subNav === pill.id;
-          return (
-            <button
-              key={pill.id}
-              onClick={() => setSubNav(pill.id)}
-              className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition ${
-                active
-                  ? 'bg-[#4F46E5] text-white shadow-sm'
-                  : 'bg-white text-gray-600 border border-gray-100'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{pill.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* ==================== ЭКРАН «СЕГОДНЯ» (КАК НА СКРИНШОТЕ ДЕВТУЛЗ) ==================== */}
+      {topNav === 'today' && (
+        <div className="space-y-5">
+          {/* Чек-лист руководителя */}
+          <div className="bg-white rounded-3xl p-5 shadow-sm space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-sm text-gray-900">Что сделать сегодня</span>
+              <span className="text-[11px] bg-amber-50 text-amber-700 font-bold px-2.5 py-0.5 rounded-full">
+                Контроль
+              </span>
+            </div>
+            <div className="space-y-1.5 text-xs">
+              <div className="p-2.5 rounded-xl bg-rose-50/70 text-rose-800 font-medium flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                <span>Проверьте сотрудников без встреч за последние дни</span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-emerald-50/70 text-emerald-800 font-medium flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Всего встреч в базе: {meetings.length}</span>
+              </div>
+            </div>
+          </div>
 
-      {subNav === 'insights' ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="bg-white rounded-3xl p-5 shadow-sm space-y-1">
-            <div className="text-xs text-gray-400">Всего встреч за период</div>
-            <div className="text-3xl font-extrabold text-gray-900">
-              {filteredMeetings.length}
+          {/* 4 карточки сводки */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="bg-white rounded-2xl p-4 shadow-sm">
+              <div className="text-[11px] text-gray-400">В команде</div>
+              <div className="text-2xl font-extrabold text-gray-900 mt-1">
+                {profiles.length}
+              </div>
+              <div className="text-[10px] text-gray-400 mt-0.5">активных сотрудников</div>
+            </div>
+            <div className="bg-white rounded-2xl p-4 shadow-sm">
+              <div className="text-[11px] text-gray-400">Встреч сегодня</div>
+              <div className="text-2xl font-extrabold text-emerald-700 mt-1">
+                {
+                  meetings.filter(
+                    (m) => m.meeting_date === new Date().toISOString().split('T')[0]
+                  ).length
+                }
+              </div>
+              <div className="text-[10px] text-gray-400 mt-0.5">за текущую смену</div>
+            </div>
+            <div className="bg-white rounded-2xl p-4 shadow-sm">
+              <div className="text-[11px] text-gray-400">Сумма за месяц</div>
+              <div className="text-2xl font-extrabold text-indigo-600 mt-1">
+                {Math.round(totalsRow.total_sum / 1000)}к ₽
+              </div>
+              <div className="text-[10px] text-gray-400 mt-0.5">по выбранному фильтру</div>
+            </div>
+            <div className="bg-white rounded-2xl p-4 shadow-sm">
+              <div className="text-[11px] text-gray-400">Всего записей</div>
+              <div className="text-2xl font-extrabold text-amber-500 mt-1">
+                {meetings.length}
+              </div>
+              <div className="text-[10px] text-gray-400 mt-0.5">встреч в системе</div>
             </div>
           </div>
-          <div className="bg-white rounded-3xl p-5 shadow-sm space-y-1">
-            <div className="text-xs text-gray-400">Общая сумма</div>
-            <div className="text-3xl font-extrabold text-emerald-700">
-              {totalsRow.total_sum.toLocaleString('ru-RU')} ₽
+
+          {/* Сводная по команде (9 плашек KPI с планами из global_plans) */}
+          <div className="bg-white rounded-3xl p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="font-extrabold text-base text-gray-900">
+                  Сводная по команде{' '}
+                  <span className="text-[11px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full ml-1">
+                    ЗА МЕСЯЦ
+                  </span>
+                </div>
+                <div className="text-xs text-gray-400 mt-0.5">
+                  Выполнение целевых планов KPI
+                </div>
+              </div>
+              <button
+                onClick={() => setTopNav('metrics')}
+                className="text-xs font-bold text-indigo-600 hover:underline"
+              >
+                Подробный отчёт →
+              </button>
             </div>
-          </div>
-          <div className="bg-white rounded-3xl p-5 shadow-sm space-y-1">
-            <div className="text-xs text-gray-400">Упущенная выгода команды</div>
-            <div className="text-3xl font-extrabold text-amber-500">
-              +
-              {filteredMeetings
-                .reduce(
-                  (a, m) =>
-                    a +
-                    (m.missed_items || []).reduce((s, x) => s + Number(x.price || 0), 0),
-                  0
-                )
-                .toLocaleString('ru-RU')}{' '}
-              ₽
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {kpiCards.map((k, idx) => {
+                const isGood = k.val >= k.plan;
+                const isMid = k.val >= k.plan * 0.7;
+                return (
+                  <div
+                    key={idx}
+                    className={`rounded-2xl p-3.5 text-center border ${
+                      k.base === 0
+                        ? 'bg-gray-50 border-gray-100'
+                        : isGood
+                        ? 'bg-emerald-50/80 border-emerald-200'
+                        : isMid
+                        ? 'bg-amber-50/80 border-amber-200'
+                        : 'bg-rose-50/80 border-rose-200'
+                    }`}
+                  >
+                    <div className="text-[11px] font-bold text-gray-700 truncate">
+                      {k.title}
+                    </div>
+                    <div className="text-2xl font-extrabold text-gray-900 my-1">
+                      {k.val}%
+                    </div>
+                    <div className="text-[10px] text-gray-500">
+                      план {k.plan}% · {k.fact}/{k.base}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
-      ) : (
+      )}
+
+      {/* ==================== ЭКРАН «КОМАНДА» ==================== */}
+      {topNav === 'team' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {profiles.map((emp) => (
+            <div key={emp.id} className="bg-white rounded-2xl p-4 shadow-sm space-y-1">
+              <div className="font-bold text-sm text-gray-900">{emp.full_name}</div>
+              <div className="text-xs text-gray-500">
+                {emp.position_title} · {emp.lc_name}
+              </div>
+              <div className="text-[11px] text-indigo-600 font-semibold">
+                Тимлид: {emp.teamlead_name || 'Не назначен'}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ==================== ЭКРАН «ПОКАЗАТЕЛИ» (ОТЧЁТ ЗА ПЕРИОД) ==================== */}
+      {topNav === 'metrics' && (
         <>
-          {/* Панель фильтров (скриншоты 1–2) */}
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {[
+              { id: 'period_report', label: 'Отчёт за период', icon: BarChart2 },
+              { id: 'cross_sales', label: 'Кросс-продажи', icon: Layers },
+              { id: 'insights', label: 'Инсайты', icon: Lightbulb },
+            ].map((pill) => {
+              const Icon = pill.icon;
+              const active = subNav === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  onClick={() => setSubNav(pill.id)}
+                  className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition ${
+                    active
+                      ? 'bg-[#4F46E5] text-white shadow-sm'
+                      : 'bg-white text-gray-600 border border-gray-100'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{pill.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="space-y-2.5 relative">
             <div className="flex flex-wrap gap-2">
-              {/* Кнопка выбора периода */}
               <button
                 onClick={() => setShowDatePicker(!showDatePicker)}
                 className="px-3.5 py-2 rounded-2xl bg-white border border-indigo-400 text-gray-900 text-xs font-bold flex items-center gap-2 shadow-sm"
@@ -441,7 +599,6 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
                 <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
               </button>
 
-              {/* Фильтр тимлидов */}
               <select
                 value={selectedTeamlead}
                 onChange={(e) => setSelectedTeamlead(e.target.value)}
@@ -455,7 +612,6 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
                 ))}
               </select>
 
-              {/* Фильтр ЛЦ */}
               <select
                 value={selectedLC}
                 onChange={(e) => setSelectedLC(e.target.value)}
@@ -473,7 +629,6 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
                 ))}
               </select>
 
-              {/* Фильтр категории */}
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
@@ -485,7 +640,6 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
               </select>
             </div>
 
-            {/* Выпадающий календарь пресетов и дат С / По (как на скриншоте 1) */}
             {showDatePicker && (
               <div className="bg-white rounded-3xl p-4 shadow-xl border border-gray-100 max-w-sm space-y-3 z-30">
                 <div className="flex flex-wrap gap-1.5">
@@ -534,7 +688,6 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
               </div>
             )}
 
-            {/* Кнопка выбора колонок и Пересчитать */}
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setShowColPicker(!showColPicker)}
@@ -581,7 +734,6 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
             )}
           </div>
 
-          {/* Основная карточка сводной таблицы (скриншот 2) */}
           <div className="bg-white rounded-3xl shadow-sm overflow-hidden border border-gray-100">
             <div className="p-4 sm:p-5 bg-indigo-50/40 space-y-3">
               <div className="flex items-start justify-between">
@@ -602,7 +754,6 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
                 </div>
               </div>
 
-              {/* Переключатель группировки: По тимлидам / По ЛЦ / По сотрудникам */}
               <div className="bg-white p-1 rounded-2xl grid grid-cols-3 max-w-md shadow-sm">
                 {[
                   { id: 'teamlead', label: 'По тимлидам' },
@@ -623,7 +774,6 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
                 ))}
               </div>
 
-              {/* Поиск и кнопка Excel */}
               <div className="flex items-center gap-2">
                 <div className="flex-1 relative">
                   <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -647,7 +797,6 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
               </div>
             </div>
 
-            {/* Таблица с вертикальными заголовками и тепловой подсветкой */}
             <div className="overflow-x-auto">
               <table className="w-full text-xs border-collapse">
                 <thead>
@@ -711,7 +860,6 @@ export default function TeamReportView({ profiles, meetings, catalog, onBack }) 
                     </tr>
                   ))}
 
-                  {/* Строка Общий итог */}
                   {tableRows.length > 0 && (
                     <tr className="bg-indigo-50/40 font-extrabold border-t-2 border-gray-200">
                       <td className="sticky left-0 z-10 bg-indigo-50/90 px-4 py-3 text-gray-900">

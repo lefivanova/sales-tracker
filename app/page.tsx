@@ -166,7 +166,7 @@ export default function SalesTrackerApp() {
       price: Number(variant.price || 0),
       show_cross: selectedMain.show_cross,
       show_services: selectedMain.show_services,
-      show_mp: selectedMain.show_mp,
+      show_mp: selectedMain.show_mp, allowed_ids: selectedMain.allowed_ids, potential_ids: selectedMain.potential_ids, is_combo: selectedMain.is_combo, is_pension: selectedMain.is_pension,
     };
   }, [selectedMain, selectedVariantIdx]);
 
@@ -211,7 +211,7 @@ export default function SalesTrackerApp() {
       const v = item.variants?.[0] || { label: 'Стандарт', price: 0 };
       setSelectedCross((prev) => [
         ...prev,
-        { id: item.id, name: item.name, variant: v.label, price: Number(v.price || 0) },
+        { id: item.id, external_id: item.external_id, name: item.name, variant: v.label, price: Number(v.price || 0) },
       ]);
     }
     setShowCrossPicker(false);
@@ -225,7 +225,7 @@ export default function SalesTrackerApp() {
       const v = item.variants?.[0] || { label: 'Стандарт', price: 0 };
       setSelectedServices((prev) => [
         ...prev,
-        { id: item.id, name: item.name, variant: v.label, price: Number(v.price || 0) },
+        { id: item.id, external_id: item.external_id, name: item.name, variant: v.label, price: Number(v.price || 0) },
       ]);
     }
   };
@@ -495,7 +495,7 @@ export default function SalesTrackerApp() {
         (c) =>
           c.is_active &&
           c.category === 'cross' &&
-          isItemAllowedForMain(c, selectedMain.name)
+          isItemAllowedForMain(c, selectedMain)
       )
     : [];
   const availableServices = selectedMain
@@ -503,7 +503,7 @@ export default function SalesTrackerApp() {
         (c) =>
           c.is_active &&
           c.category === 'service' &&
-          isItemAllowedForMain(c, selectedMain.name)
+          isItemAllowedForMain(c, selectedMain)
       )
     : [];
 
@@ -901,7 +901,7 @@ export default function SalesTrackerApp() {
                         </div>
                         <div className="grid grid-cols-4 gap-2">
                           {availableCross.map((item) => {
-                            const isFocus = isItemFocusForMain(item, selectedMain.name);
+                            const isFocus = isItemFocusForMain(item, selectedMain);
                             const isPicked = selectedCross.some((c) => c.id === item.id);
                             return (
                               <button
@@ -940,7 +940,7 @@ export default function SalesTrackerApp() {
                     </div>
                     <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                       {availableServices.map((srv) => {
-                        const isFocus = isItemFocusForMain(srv, selectedMain.name);
+                        const isFocus = isItemFocusForMain(srv, selectedMain);
                         const isPicked = selectedServices.some((s) => s.id === srv.id);
                         const price = srv.variants?.[0]?.price ?? 0;
                         return (
@@ -2185,4 +2185,5 @@ export default function SalesTrackerApp() {
     </div>
   );
 }
+
 
