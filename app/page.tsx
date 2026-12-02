@@ -15,6 +15,7 @@ import {
 import AdminModal from '@/components/AdminModal';
 import TeamReportView from '@/components/TeamReportView';
 import { EmployeeScheduleTab } from '@/components/EmployeeScheduleTab';
+import { TopSectionTab } from '@/components/TopSectionTab';
 
 export default function SalesTrackerApp() {
   const [session, setSession] = useState(null);
@@ -735,54 +736,146 @@ export default function SalesTrackerApp() {
         )}
 
         {activeTab === 'top' && (
-          <main className="p-4 md:py-6 space-y-5">
-            <div className="bg-white p-1.5 rounded-2xl grid grid-cols-2 max-w-md shadow-sm">
-              <button onClick={() => setTopSubTab('plans')} className={`py-2 rounded-xl text-xs font-bold ${topSubTab === 'plans' ? 'bg-indigo-50 text-indigo-600' : 'text-gray-500'}`}>Планы</button>
-              <button onClick={() => setTopSubTab('nominations')} className={`py-2 rounded-xl text-xs font-bold ${topSubTab === 'nominations' ? 'bg-indigo-50 text-indigo-600' : 'text-gray-500'}`}>Номинации</button>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {profiles.map((emp, idx) => {
-                const empMeetings = meetings.filter((m) => m.user_id === emp.id);
-                const empSum = empMeetings.reduce((a, m) => a + Number(m.total_amount || 0), 0);
-                return (
-                  <div key={emp.id} className="bg-white rounded-2xl p-4 shadow-sm flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 font-bold text-xs flex items-center justify-center">{idx + 1}</div>
-                      <div>
-                        <div className="font-bold text-sm text-gray-900">{emp.full_name}</div>
-                        <div className="text-xs text-gray-500">{empMeetings.length} встр. · {empSum.toLocaleString('ru-RU')} ₽</div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+          <main className="p-4 md:py-6">
+            <TopSectionTab
+              currentUserId={session?.user?.id}
+              profiles={profiles}
+              meetings={meetings}
+              plans={catalog.filter((c) => c.category === 'main')}
+              targetDateStr={targetDateStr}
+            />
           </main>
         )}
 
         {activeTab === 'cross' && (
           <main className="p-4 md:py-6 space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {meetings.map((m) => {
-                const author = profiles.find((p) => p.id === m.user_id);
-                return (
-                  <div key={m.id} className="bg-white rounded-3xl p-4 shadow-sm space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="font-bold text-sm text-emerald-700">{author?.full_name || 'Сотрудник'}</div>
-                      <span className="text-lg font-extrabold text-emerald-700">{m.total_amount} ₽</span>
-                    </div>
-                    <div className="font-bold text-xs text-gray-900">{m.main_product?.name} {m.main_product?.variant}</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {REACTION_EMOJIS.map((emoji) => (
-                        <button key={emoji} onClick={() => handleAddReaction(m, emoji)} className="px-2 py-0.5 rounded-full bg-gray-50 border border-gray-200 text-xs">
-                          {emoji} {m.reactions?.[emoji] || ''}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="bg-white p-1 rounded-2xl inline-flex gap-1 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => setReportSubTab('meetings')}
+                  className={`px-4 py-2 rounded-xl text-xs font-extrabold transition ${
+                    reportSubTab === 'meetings' ? 'bg-indigo-50 text-[#4F46E5]' : 'text-gray-500 hover:text-gray-800'
+                  }`}
+                >
+                  Лента встреч
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReportSubTab('summary')}
+                  className={`px-4 py-2 rounded-xl text-xs font-extrabold transition ${
+                    reportSubTab === 'summary' ? 'bg-indigo-50 text-[#4F46E5]' : 'text-gray-500 hover:text-gray-800'
+                  }`}
+                >
+                  Итог дня
+                </button>
+              </div>
+
+              <select
+                value={crossEmployeeFilter}
+                onChange={(e) => setCrossEmployeeFilter(e.target.value)}
+                className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-700"
+              >
+                <option value="ALL">Все сотрудники</option>
+                {profiles.map((p) => (
+                  <option key={p.id} value={p.id}>{p.full_name}</option>
+                ))}
+              </select>
             </div>
+
+            {reportSubTab === 'meetings' ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {meetings
+                  .filter((m) => crossEmployeeFilter === 'ALL' || m.user_id === crossEmployeeFilter)
+                  .map((m) => {
+                    const author = profiles.find((p) => p.id === m.user_id);
+                    const missedSum = (m.missed_items || []).reduce((acc, x) => acc + Number(x.price || 0), 0);
+                    return (
+                      <div key={m.id} className="bg-white rounded-3xl p-4 shadow-sm space-y-3 border border-gray-100">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="font-extrabold text-sm text-gray-900">{author?.full_name || 'Сотрудник'}</div>
+                            <div className="text-[11px] text-gray-400">{m.meeting_date} · {m.meeting_time || ''}</div>
+                          </div>
+                          <span className="text-lg font-extrabold text-emerald-700">{Number(m.total_amount || 0).toLocaleString('ru-RU')} ₽</span>
+                        </div>
+                        <div className="font-bold text-xs text-gray-900">
+                          {m.main_product?.name} {m.main_product?.variant ? `· ${m.main_product.variant}` : ''}
+                        </div>
+                        {(m.cross_products || []).length > 0 && (
+                          <div className="text-xs text-gray-600">
+                            Кросс: {(m.cross_products || []).map((c) => c.name).join(', ')}
+                          </div>
+                        )}
+                        {(m.services || []).length > 0 && (
+                          <div className="text-xs text-gray-600">
+                            Услуги: {(m.services || []).map((s) => s.name).join(', ')}
+                          </div>
+                        )}
+                        {missedSum > 0 && (
+                          <div className="text-xs font-bold text-amber-600 bg-amber-50 px-2.5 py-1.5 rounded-xl">
+                            Упущено: +{missedSum.toLocaleString('ru-RU')} ₽
+                          </div>
+                        )}
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {REACTION_EMOJIS.map((emoji) => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              onClick={() => handleAddReaction(m, emoji)}
+                              className="px-2.5 py-1 rounded-full bg-gray-50 hover:bg-indigo-50 border border-gray-200 text-xs font-bold transition"
+                            >
+                              {emoji} {m.reactions?.[emoji] || ''}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {profiles
+                  .filter((p) => crossEmployeeFilter === 'ALL' || p.id === crossEmployeeFilter)
+                  .map((emp) => {
+                    const dayMeets = meetings.filter(
+                      (m) => m.user_id === emp.id && m.meeting_date === targetDateStr
+                    );
+                    if (!dayMeets.length) return null;
+                    const sum = dayMeets.reduce((acc, m) => acc + Number(m.total_amount || 0), 0);
+                    const netSum = Math.round(sum * 0.87);
+                    const missedTotal = dayMeets.reduce(
+                      (acc, m) =>
+                        acc + (m.missed_items || []).reduce((a, x) => a + Number(x.price || 0), 0),
+                      0
+                    );
+                    return (
+                      <div key={emp.id} className="bg-white rounded-3xl p-4 shadow-sm space-y-2.5 border border-gray-100">
+                        <div className="flex items-center justify-between">
+                          <div className="font-extrabold text-sm text-gray-900">{emp.full_name}</div>
+                          <span className="text-[11px] font-bold bg-sky-50 text-sky-700 px-2.5 py-0.5 rounded-full">
+                            Итог дня
+                          </span>
+                        </div>
+                        <div className="text-xs text-gray-600">
+                          Всего встреч: <b>{dayMeets.length}</b>
+                        </div>
+                        {missedTotal > 0 && (
+                          <div className="text-xs text-amber-600 font-bold">
+                            Упущено: +{missedTotal.toLocaleString('ru-RU')} ₽
+                          </div>
+                        )}
+                        <div className="pt-2 border-t border-gray-100 flex items-baseline justify-between">
+                          <span className="text-[11px] text-gray-400">На руки (−13%):</span>
+                          <span className="text-lg font-extrabold text-emerald-700">
+                            {netSum.toLocaleString('ru-RU')} ₽
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
           </main>
         )}
 
