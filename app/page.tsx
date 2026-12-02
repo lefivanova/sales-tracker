@@ -17,6 +17,7 @@ import TeamReportView from '@/components/TeamReportView';
 import { EmployeeScheduleTab } from '@/components/EmployeeScheduleTab';
 import { TopSectionTab } from '@/components/TopSectionTab';
 import { ProfileAndEarningsTab } from '@/components/ProfileAndEarningsTab';
+import { ManagementAdminPanel } from '@/components/ManagementAdminPanel';
 
 export default function SalesTrackerApp() {
   const [session, setSession] = useState(null);
