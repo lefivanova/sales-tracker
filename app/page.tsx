@@ -130,11 +130,14 @@ export default function SalesTrackerApp() {
 
   const handleConfirmPhotoReport = async () => {
     if (!session || !targetDateStr) return;
+    setPhotoReports((prev) => [
+      ...prev,
+      { id: Date.now(), user_id: session.user.id, report_date: targetDateStr, status: 'approved' }
+    ]);
     await supabase.from('photo_reports').upsert(
       { user_id: session.user.id, report_date: targetDateStr, status: 'approved' },
       { onConflict: 'user_id,report_date' }
     );
-    await loadAllData(session.user.id);
   };
 
   const activeMainObject = useMemo(() => {
@@ -850,3 +853,4 @@ export default function SalesTrackerApp() {
     </div>
   );
 }
+
