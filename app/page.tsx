@@ -33,6 +33,10 @@ import {
   isItemFocusForMain,
   calculateMissedAndPotential,
   getInitials,
+  getTieredPrice,
+  computeUserAchievements,
+  REACTION_EMOJIS,
+  ROLES,
 } from '@/lib/trackerConfig';
 import AdminModal from '@/components/AdminModal';
 import TeamReportView from '@/components/TeamReportView';
@@ -177,6 +181,7 @@ export default function SalesTrackerApp() {
       selectedServices,
       catalog,
       comboApproved,
+      isPensioner,
     });
   }, [activeMainObject, selectedCross, selectedServices, catalog, comboApproved]);
 
@@ -215,15 +220,20 @@ export default function SalesTrackerApp() {
       ]);
     }
     setShowCrossPicker(false);
+    if (!exists && (item.external_id === 204 || item.name.toLowerCase().includes('кредитный лимит'))) {
+      setComboApproved(true);
+    }
   };
 
   const toggleService = (item) => {
+    const exclId = item.external_id === 301 ? 302 : item.external_id === 302 ? 301 : null;
     const exists = selectedServices.find((s) => s.id === item.id);
     if (exists) {
       setSelectedServices((prev) => prev.filter((s) => s.id !== item.id));
     } else {
       const v = item.variants?.[0] || { label: 'Стандарт', price: 0 };
       setSelectedServices((prev) => [
+        ...(exclId ? prev.filter((s) => s.external_id !== exclId) : prev),
         ...prev,
         { id: item.id, external_id: item.external_id, name: item.name, variant: v.label, price: Number(v.price || 0) },
       ]);
@@ -1905,7 +1915,7 @@ export default function SalesTrackerApp() {
                           </div>
 
                           <div className="flex items-center gap-1.5">
-                            {['🔥', '👏', '💪'].map((emoji) => (
+                            {REACTION_EMOJIS.map((emoji) => (
                               <button
                                 key={emoji}
                                 onClick={() => handleAddReaction(m, emoji)}
@@ -2185,5 +2195,6 @@ export default function SalesTrackerApp() {
     </div>
   );
 }
+
 
 
