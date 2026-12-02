@@ -1,4 +1,4 @@
-﻿// @ts-nocheck
+// @ts-nocheck
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -14,6 +14,7 @@ import {
 } from '@/lib/trackerConfig';
 import AdminModal from '@/components/AdminModal';
 import TeamReportView from '@/components/TeamReportView';
+import { EmployeeScheduleTab } from '@/components/EmployeeScheduleTab';
 
 export default function SalesTrackerApp() {
   const [session, setSession] = useState(null);
@@ -782,6 +783,12 @@ export default function SalesTrackerApp() {
                 );
               })}
             </div>
+          </main>
+        )}
+
+        {activeTab === 'schedule' && (
+          <main className="p-4 md:py-6">
+            <EmployeeScheduleTab profile={profile} currentDateStr={targetDateStr} />
           </main>
         )}
 
