@@ -307,11 +307,11 @@ export default function SalesTrackerApp() {
       return { offset: i, dayNum: d.getDate(), dayName: names[d.getDay()], dateStr: d.toISOString().split('T')[0] };
     });
   }, [baseTimestamp]);
-  if (loading) return <div className="min-h-screen bg-[#F4F5F8] flex items-center justify-center text-gray-500 text-sm">Загрузка трекера...</div>;
+  if (loading) return <div className="min-h-screen bg-[#F4F5F8] flex items-center justify-center text-gray-500 text-sm" style={{ backgroundColor: darkTheme ? '#0B0F17' : undefined, color: darkTheme ? '#F1F5F9' : undefined }}>Загрузка трекера...</div>;
 
   if (!session) {
     return (
-      <div className="min-h-screen bg-[#F4F5F8] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-[#F4F5F8] flex items-center justify-center p-4" style={{ backgroundColor: darkTheme ? '#0B0F17' : undefined, color: darkTheme ? '#F1F5F9' : undefined }}>
         <div className="bg-white w-full max-w-md rounded-3xl p-8 shadow-sm space-y-5">
           <div className="text-center space-y-1">
             <div className="w-14 h-14 rounded-2xl bg-[#4F46E5] text-white font-bold text-xl flex items-center justify-center mx-auto">S</div>
@@ -350,7 +350,7 @@ export default function SalesTrackerApp() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F4F5F8] text-gray-900 pb-24 md:pb-10">
+    <div className="min-h-screen bg-[#F4F5F8] text-gray-900 pb-24 md:pb-10" style={{ backgroundColor: darkTheme ? '#0B0F17' : undefined, color: darkTheme ? '#F1F5F9' : undefined }}>
       <header className="hidden md:block sticky top-0 z-30 bg-white border-b border-gray-200/80">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
           <button onClick={() => { setActiveTab('report'); setShowTeamReport(false); }} className="flex items-center gap-2.5 shrink-0">
