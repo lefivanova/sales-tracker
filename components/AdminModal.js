@@ -392,7 +392,8 @@ export default function AdminModal({
                         onBlur={(e) =>
                           handleUpdateUser(u.id, { position_title: e.target.value })
                         }
-                        placeholder="Должность"
+                        placeholder="Должность" />
+                      <input type="text" defaultValue={u.teamlead_name || ''} onBlur={(e) => handleUpdateUser(u.id, { teamlead_name: e.target.value })} placeholder="Тимлид (например, Бегишев Г.)"
                         className="bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs"
                       />
                     </div>
@@ -442,3 +443,4 @@ export default function AdminModal({
     </div>
   );
 }
+
