@@ -86,3 +86,64 @@ html.dark textarea {
   color: #f8fafc !important;
   border-color: #2c3a54 !important;
 }
+html.dark,
+html.dark body {
+  background-color: #090b10 !important;
+  color: #e5e7eb !important;
+}
+
+html.dark header,
+html.dark nav,
+html.dark [class*="bg-white"],
+html.dark [class*="bg-slate-50"],
+html.dark [class*="bg-white/"] {
+  background-color: #11151f !important;
+  color: #e5e7eb !important;
+}
+
+html.dark [class*="bg-gray-50"],
+html.dark [class*="bg-gray-100"],
+html.dark [class*="bg-slate-100"] {
+  background-color: #161b26 !important;
+  color: #e5e7eb !important;
+}
+
+html.dark button:not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-blue"]) {
+  background-color: #151a24 !important;
+  color: #e5e7eb !important;
+  border-color: #262e3d !important;
+}
+
+html.dark button:hover:not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-blue"]) {
+  background-color: #1d2432 !important;
+}
+
+html.dark [class*="text-gray-900"],
+html.dark [class*="text-gray-800"],
+html.dark [class*="text-gray-700"],
+html.dark [class*="text-slate-900"],
+html.dark [class*="text-slate-800"] {
+  color: #f3f4f6 !important;
+}
+
+html.dark [class*="text-gray-600"],
+html.dark [class*="text-gray-500"],
+html.dark [class*="text-gray-400"],
+html.dark [class*="text-slate-500"] {
+  color: #9ca3af !important;
+}
+
+html.dark [class*="border-gray-200"],
+html.dark [class*="border-gray-100"],
+html.dark [class*="border-slate-200"],
+html.dark [class*="border-slate-100"] {
+  border-color: #252d3c !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #121722 !important;
+  color: #f9fafb !important;
+  border-color: #2a3346 !important;
+}
