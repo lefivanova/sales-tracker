@@ -389,6 +389,7 @@ export default function SalesTrackerApp() {
               <Bell className="w-4 h-4" />
               {posts.length > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold px-1.5 rounded-full">{posts.length}</span>}
             </button>
+          <button type='button' onClick={toggleTheme} title='Переключить тему' className='w-9 h-9 rounded-full bg-gray-50 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition text-xs font-bold'>{darkTheme ? '☀' : '🌙'}</button>
             <button onClick={handleLogout} className="w-9 h-9 rounded-full bg-gray-50 hover:bg-red-50 text-gray-500 hover:text-red-600 flex items-center justify-center transition" title="Выйти">
               <LogOut className="w-4 h-4" />
             </button>
@@ -418,6 +419,7 @@ export default function SalesTrackerApp() {
           </button>
           {showHeaderMenu && (
             <div className="absolute right-0 top-10 w-48 bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-40">
+          <button type='button' onClick={toggleTheme} title='Переключить тему' className='w-9 h-9 rounded-full bg-gray-50 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition text-xs font-bold'>{darkTheme ? '☀' : '🌙'}</button>
               <button onClick={handleLogout} className="w-full px-4 py-2 text-left text-xs font-semibold text-red-600 flex items-center gap-2 hover:bg-gray-50">
                 <LogOut className="w-3.5 h-3.5" /> Выйти из аккаунта
               </button>
