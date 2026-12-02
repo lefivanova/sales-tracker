@@ -1,3 +1,4 @@
+import { useState as useThemeState, useEffect as useThemeEffect } from 'react';
 // @ts-nocheck
 'use client';
 
@@ -19,7 +20,25 @@ import { TopSectionTab } from '@/components/TopSectionTab';
 import { ProfileAndEarningsTab } from '@/components/ProfileAndEarningsTab';
 import { ManagementAdminPanel } from '@/components/ManagementAdminPanel';
 
-export default function SalesTrackerApp() {
+
+    param($m)
+    $m.Value + @"
+
+  const [darkTheme, setDarkTheme] = useThemeState(false);
+  useThemeEffect(() => {
+    try {
+      if (localStorage.getItem('tracker_theme') === 'dark') setDarkTheme(true);
+    } catch {}
+  }, []);
+  const toggleTheme = () => {
+    setDarkTheme((prev) => {
+      const next = !prev;
+      try { localStorage.setItem('tracker_theme', next ? 'dark' : 'light'); } catch {}
+      return next;
+    });
+  };
+"@
+  
   const [session, setSession] = useState(null);
   const [authMode, setAuthMode] = useState('login');
   const [email, setEmail] = useState('');
@@ -303,11 +322,11 @@ export default function SalesTrackerApp() {
       return { offset: i, dayNum: d.getDate(), dayName: names[d.getDay()], dateStr: d.toISOString().split('T')[0] };
     });
   }, [baseTimestamp]);
-  if (loading) return <div className="min-h-screen bg-[#F4F5F8] flex items-center justify-center text-gray-500 text-sm">Загрузка трекера...</div>;
+  if (loading) return <div className={darkTheme ? "dark min-h-screen bg-[#0B0F17] text-slate-100" : "min-h-screen bg-[#F4F5F8] flex items-center justify-center text-gray-500 text-sm">Загрузка трекера...</div>;
 
   if (!session) {
     return (
-      <div className="min-h-screen bg-[#F4F5F8] flex items-center justify-center p-4">
+      <div className={darkTheme ? "dark min-h-screen bg-[#0B0F17] text-slate-100" : "min-h-screen bg-[#F4F5F8] flex items-center justify-center p-4">
         <div className="bg-white w-full max-w-md rounded-3xl p-8 shadow-sm space-y-5">
           <div className="text-center space-y-1">
             <div className="w-14 h-14 rounded-2xl bg-[#4F46E5] text-white font-bold text-xl flex items-center justify-center mx-auto">S</div>
@@ -346,7 +365,7 @@ export default function SalesTrackerApp() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F4F5F8] text-gray-900 pb-24 md:pb-10">
+    <div className={darkTheme ? "dark min-h-screen bg-[#0B0F17] text-slate-100" : "min-h-screen bg-[#F4F5F8] text-gray-900 pb-24 md:pb-10">
       <header className="hidden md:block sticky top-0 z-30 bg-white border-b border-gray-200/80">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
           <button onClick={() => { setActiveTab('report'); setShowTeamReport(false); }} className="flex items-center gap-2.5 shrink-0">
@@ -390,6 +409,7 @@ export default function SalesTrackerApp() {
             </button>
           </div>
         </div>
+      <button type="button" onClick={toggleTheme} className="px-2.5 py-1.5 rounded-xl text-xs font-bold border border-gray-200 bg-gray-50 text-gray-800">{darkTheme ? "☀ Светлая" : "🌙 Тёмная"}</button>
       </header>
 
       <header className="md:hidden sticky top-0 z-30 bg-white/95 backdrop-blur px-4 py-3 border-b border-gray-100 flex items-center justify-between">
@@ -420,6 +440,7 @@ export default function SalesTrackerApp() {
             </div>
           )}
         </div>
+      <button type="button" onClick={toggleTheme} className="px-2.5 py-1.5 rounded-xl text-xs font-bold border border-gray-200 bg-gray-50 text-gray-800">{darkTheme ? "☀ Светлая" : "🌙 Тёмная"}</button>
       </header>
 
       <div className="max-w-md md:max-w-5xl mx-auto">

@@ -24,3 +24,16 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+.dark .bg-white { background-color: #151c2c !important; color: #f1f5f9 !important; }
+.dark .bg-gray-50, .dark .bg-gray-50\/60, .dark .bg-gray-50\/70 { background-color: #1e273b !important; color: #e2e8f0 !important; }
+.dark .bg-gray-100, .dark .bg-gray-100\/70 { background-color: #263149 !important; color: #e2e8f0 !important; }
+.dark .text-gray-900 { color: #f8fafc !important; }
+.dark .text-gray-800 { color: #e2e8f0 !important; }
+.dark .text-gray-700 { color: #cbd5e1 !important; }
+.dark .text-gray-600 { color: #94a3b8 !important; }
+.dark .text-gray-500, .dark .text-gray-400 { color: #94a3b8 !important; }
+.dark .border-gray-100, .dark .border-gray-200 { border-color: #29354f !important; }
+.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
+.dark .divide-gray-50 > :not([hidden]) ~ :not([hidden]) { border-color: #29354f !important; }
+.dark input, .dark select, .dark textarea { background-color: #1e273b !important; color: #f8fafc !important; border-color: #334155 !important; }
