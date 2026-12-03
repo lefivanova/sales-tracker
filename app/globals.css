@@ -25,97 +25,42 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-.dark .bg-white { background-color: #151c2c !important; color: #f1f5f9 !important; }
-.dark .bg-gray-50, .dark .bg-gray-50\/60, .dark .bg-gray-50\/70 { background-color: #1e273b !important; color: #e2e8f0 !important; }
-.dark .bg-gray-100, .dark .bg-gray-100\/70 { background-color: #263149 !important; color: #e2e8f0 !important; }
-.dark .text-gray-900 { color: #f8fafc !important; }
-.dark .text-gray-800 { color: #e2e8f0 !important; }
-.dark .text-gray-700 { color: #cbd5e1 !important; }
-.dark .text-gray-600 { color: #94a3b8 !important; }
-.dark .text-gray-500, .dark .text-gray-400 { color: #94a3b8 !important; }
-.dark .border-gray-100, .dark .border-gray-200 { border-color: #29354f !important; }
-.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
-.dark .divide-gray-50 > :not([hidden]) ~ :not([hidden]) { border-color: #29354f !important; }
-.dark input, .dark select, .dark textarea { background-color: #1e273b !important; color: #f8fafc !important; border-color: #334155 !important; }
+/* === Dark Theme (SalesTracker) === */
 html.dark,
 html.dark body {
-  background-color: #0b0f17 !important;
-  color: #e2e8f0 !important;
+  background-color: #090b10;
+  color: #f3f4f6;
 }
 
 html.dark header,
-html.dark nav,
+html.dark nav {
+  background-color: #11151f;
+  border-color: #222a3a;
+  color: #f3f4f6;
+}
+
 html.dark [class*="bg-white"],
-html.dark [class*="bg-slate-50"] {
-  background-color: #131a26 !important;
-  color: #e2e8f0 !important;
-}
-
-html.dark [class*="bg-gray-50"],
-html.dark [class*="bg-gray-100"],
-html.dark [class*="bg-slate-100"] {
-  background-color: #182132 !important;
-  color: #e2e8f0 !important;
-}
-
-html.dark [class*="text-gray-900"],
-html.dark [class*="text-gray-800"],
-html.dark [class*="text-gray-700"],
-html.dark [class*="text-slate-900"],
-html.dark [class*="text-slate-800"] {
-  color: #f1f5f9 !important;
-}
-
-html.dark [class*="text-gray-600"],
-html.dark [class*="text-gray-500"],
-html.dark [class*="text-gray-400"],
-html.dark [class*="text-slate-500"] {
-  color: #94a3b8 !important;
-}
-
-html.dark [class*="border-gray-200"],
-html.dark [class*="border-gray-100"],
-html.dark [class*="border-slate-200"] {
-  border-color: #27344b !important;
-}
-
-html.dark input,
-html.dark select,
-html.dark textarea {
-  background-color: #0e1420 !important;
-  color: #f8fafc !important;
-  border-color: #2c3a54 !important;
-}
-html.dark,
-html.dark body {
-  background-color: #090b10 !important;
-  color: #e5e7eb !important;
-}
-
-html.dark header,
-html.dark nav,
-html.dark [class*="bg-white"],
-html.dark [class*="bg-slate-50"],
 html.dark [class*="bg-white/"] {
-  background-color: #11151f !important;
-  color: #e5e7eb !important;
+  background-color: #121722;
+  color: #f3f4f6;
 }
 
 html.dark [class*="bg-gray-50"],
 html.dark [class*="bg-gray-100"],
+html.dark [class*="bg-slate-50"],
 html.dark [class*="bg-slate-100"] {
-  background-color: #161b26 !important;
-  color: #e5e7eb !important;
+  background-color: #171d2b;
+  color: #e5e7eb;
 }
 
-html.dark button:not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-blue"]) {
-  background-color: #151a24 !important;
-  color: #e5e7eb !important;
-  border-color: #262e3d !important;
+html.dark button:not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-blue"]):not([class*="bg-purple"]) {
+  background-color: #171d2b;
+  color: #e5e7eb;
+  border-color: #252e40;
 }
 
-html.dark button:hover:not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-blue"]) {
-  background-color: #1d2432 !important;
+html.dark button:hover:not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-blue"]):not([class*="bg-purple"]) {
+  background-color: #1f2738;
 }
 
 html.dark [class*="text-gray-900"],
@@ -123,27 +68,28 @@ html.dark [class*="text-gray-800"],
 html.dark [class*="text-gray-700"],
 html.dark [class*="text-slate-900"],
 html.dark [class*="text-slate-800"] {
-  color: #f3f4f6 !important;
+  color: #f3f4f6;
 }
 
 html.dark [class*="text-gray-600"],
 html.dark [class*="text-gray-500"],
 html.dark [class*="text-gray-400"],
+html.dark [class*="text-slate-600"],
 html.dark [class*="text-slate-500"] {
-  color: #9ca3af !important;
+  color: #9ca3af;
 }
 
 html.dark [class*="border-gray-200"],
 html.dark [class*="border-gray-100"],
 html.dark [class*="border-slate-200"],
 html.dark [class*="border-slate-100"] {
-  border-color: #252d3c !important;
+  border-color: #252e40;
 }
 
 html.dark input,
 html.dark select,
 html.dark textarea {
-  background-color: #121722 !important;
-  color: #f9fafb !important;
-  border-color: #2a3346 !important;
+  background-color: #0e131d;
+  color: #f9fafb;
+  border-color: #2a3448;
 }
