@@ -23,6 +23,15 @@ export default function SalesTrackerApp() {
   const [darkTheme, setDarkTheme] = useState(false);
   useEffect(() => { try { if (localStorage.getItem('tracker_theme') === 'dark') setDarkTheme(true); } catch {} }, []);
   const toggleTheme = () => { setDarkTheme((prev) => { const next = !prev; try { localStorage.setItem('tracker_theme', next ? 'dark' : 'light'); } catch {}; return next; }); };
+  useEffect(() => {
+    try {
+      const mode = darkTheme ? 'dark' : 'light';
+      document.documentElement.dataset.theme = mode;
+      document.documentElement.classList.toggle('dark', darkTheme);
+      localStorage.setItem('tracker_theme', mode);
+      localStorage.setItem('st_theme', mode);
+    } catch {}
+  }, [darkTheme]);
 
   const [session, setSession] = useState(null);
   const [authMode, setAuthMode] = useState('login');
