@@ -131,3 +131,44 @@ html.dark textarea {
   color: var(--text) !important;
   border-color: var(--border-strong) !important;
 }
+/* === Fine-Tuning to Match Reference Dark Mode === */
+[data-theme="dark"] header [aria-current="page"],
+[data-theme="dark"] header [data-active="true"],
+[data-theme="dark"] nav [aria-current="page"],
+[data-theme="dark"] nav [data-active="true"],
+[data-theme="dark"] [data-app-header] button[class*="bg-white"],
+[data-theme="dark"] header button[class*="bg-white"],
+html.dark [data-app-header] button[class*="bg-white"],
+html.dark header button[class*="bg-white"] {
+  background-color: rgba(129, 140, 248, 0.16) !important;
+  color: #818cf8 !important;
+  border-color: rgba(129, 140, 248, 0.35) !important;
+}
+
+/* Убираем яркую светлую заливку у выбранного дня в графике на 7 дней */
+[data-theme="dark"] [class*="bg-white"][class*="text-"],
+[data-theme="dark"] [class*="bg-slate-100"][class*="text-"],
+[data-theme="dark"] [class*="bg-gray-100"][class*="text-"],
+html.dark [class*="bg-white"][class*="text-"],
+html.dark [class*="bg-slate-100"][class*="text-"],
+html.dark [class*="bg-gray-100"][class*="text-"] {
+  background-color: #1a1d26 !important;
+  color: #f2f3f7 !important;
+  border-color: rgba(129, 140, 248, 0.45) !important;
+}
+
+/* Делаем оверлей фотоотчёта полупрозрачным, чтобы сетка продуктов слегка просвечивала, как на исходнике */
+[data-theme="dark"] [class*="backdrop-blur"],
+html.dark [class*="backdrop-blur"] {
+  background-color: rgba(10, 11, 15, 0.72) !important;
+}
+
+/* Мягкие границы и контраст для карточек и бейджей */
+[data-theme="dark"] [class*="rounded-2xl"],
+[data-theme="dark"] [class*="rounded-3xl"],
+[data-theme="dark"] [class*="rounded-xl"],
+html.dark [class*="rounded-2xl"],
+html.dark [class*="rounded-3xl"],
+html.dark [class*="rounded-xl"] {
+  border-color: #ffffff14 !important;
+}
