@@ -172,3 +172,55 @@ html.dark [class*="rounded-3xl"],
 html.dark [class*="rounded-xl"] {
   border-color: #ffffff14 !important;
 }
+
+/* === Fix Remaining Light Elements in Dark Mode === */
+[data-theme="dark"] header a[aria-current="page"],
+[data-theme="dark"] header button[aria-current="page"],
+[data-theme="dark"] [data-app-header] button[style*="background"],
+html.dark header a[aria-current="page"],
+html.dark header button[aria-current="page"],
+html.dark [data-app-header] button[style*="background"] {
+  background: rgba(129, 140, 248, 0.18) !important;
+  background-color: rgba(129, 140, 248, 0.18) !important;
+  color: #a5b4fc !important;
+}
+
+/* Активная вкладка в переключателе «Сегодня / Показатели / Команда» */
+[data-theme="dark"] [role="tablist"] [aria-selected="true"],
+[data-theme="dark"] button[aria-pressed="true"],
+html.dark [role="tablist"] [aria-selected="true"],
+html.dark button[aria-pressed="true"] {
+  background: rgba(129, 140, 248, 0.18) !important;
+  background-color: rgba(129, 140, 248, 0.18) !important;
+  color: #f2f3f7 !important;
+}
+
+/* Светлые карточки внутри блоков (достижения в профиле, ячейки графика, строка «Общий итог») */
+[data-theme="dark"] main [style*="background: rgb(255, 255, 255)"],
+[data-theme="dark"] main [style*="background:#fff"],
+[data-theme="dark"] main [style*="background: #fff"],
+[data-theme="dark"] main [style*="background-color: rgb(255, 255, 255)"],
+[data-theme="dark"] main [style*="background-color:#fff"],
+[data-theme="dark"] main [style*="background-color: #fff"],
+[data-theme="dark"] [class*="bg-white"],
+html.dark main [style*="background: rgb(255, 255, 255)"],
+html.dark main [style*="background:#fff"],
+html.dark main [style*="background: #fff"],
+html.dark main [style*="background-color: rgb(255, 255, 255)"],
+html.dark main [style*="background-color:#fff"],
+html.dark main [style*="background-color: #fff"],
+html.dark [class*="bg-white"] {
+  background: #14161d !important;
+  background-color: #14161d !important;
+  color: #f2f3f7 !important;
+  border-color: #ffffff14 !important;
+}
+
+[data-theme="dark"] tr,
+[data-theme="dark"] td,
+[data-theme="dark"] th,
+html.dark tr,
+html.dark td,
+html.dark th {
+  border-color: #ffffff14 !important;
+}
