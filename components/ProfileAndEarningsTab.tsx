@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 
 import { useMemo, useState } from 'react';
@@ -20,19 +19,19 @@ export function ProfileAndEarningsTab({
   targetDateStr = '',
   onOpenSchedule,
   onProfileUpdated,
-}) {
+}: any) {
   const [viewMode, setViewMode] = useState('profile');
   const [period, setPeriod] = useState('month');
   const [taxDeduction, setTaxDeduction] = useState(false);
   const [convAdj, setConvAdj] = useState(0);
   const [mpAdj, setMpAdj] = useState(0);
   const [vocAdj, setVocAdj] = useState(0);
-  const [expandedCat, setExpandedCat] = useState({ main: true, cross: true, service: true });
+  const [expandedCat, setExpandedCat] = useState<Record<string, boolean>>({ main: true, cross: true, service: true });
   const [editingMetro, setEditingMetro] = useState(false);
   const [metroInput, setMetroInput] = useState(profile?.metro || '');
   const [savingMetro, setSavingMetro] = useState(false);
-  const [selectedTrack, setSelectedTrack] = useState(null);
-  const [toast, setToast] = useState(null);
+  const [selectedTrack, setSelectedTrack] = useState<any>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg) => {
     setToast(msg);
@@ -159,7 +158,7 @@ export function ProfileAndEarningsTab({
     }
     setEditingMetro(false);
     showToast(clean ? 'Метро сохранено' : 'Метро убрано');
-    onProfileUpdated?.();
+    onProfileUpdated?.({ metro: clean || null });
   };
 
   const setAvatarBadge = async (badgeId) => {
@@ -171,7 +170,7 @@ export function ProfileAndEarningsTab({
     }
     setSelectedTrack(null);
     showToast(badgeId ? 'Награда поставлена на аватар' : 'Аватар сброшен');
-    onProfileUpdated?.();
+    onProfileUpdated?.({ avatar_badge: badgeId });
   };
 
   const monthMeetingsCount = myAllMeetings.filter((m) => m.meeting_date?.startsWith(monthPrefix)).length;

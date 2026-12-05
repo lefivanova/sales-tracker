@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -33,15 +32,15 @@ export function ManagementAdminPanel({
   photoReports = [],
   targetDateStr = '',
   onRefreshData,
-}) {
+}: any) {
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [pendingSchedules, setPendingSchedules] = useState([]);
+  const [pendingSchedules, setPendingSchedules] = useState<any[]>([]);
   const [schedFilterMonth, setSchedFilterMonth] = useState(() =>
     (targetDateStr || new Date().toISOString().slice(0, 10)).slice(0, 7)
   );
-  const [busyId, setBusyId] = useState(null);
+  const [busyId, setBusyId] = useState<any>(null);
   const [userSearch, setUserSearch] = useState('');
-  const [toast, setToast] = useState(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg) => {
     setToast(msg);
@@ -58,7 +57,16 @@ export function ManagementAdminPanel({
   };
 
   useEffect(() => {
-    loadPendingSchedules();
+    let active = true;
+    supabase
+      .from('schedules')
+      .select('*')
+      .eq('status', 'pending')
+      .order('date', { ascending: true })
+      .then(({ data, error }) => {
+        if (active && !error) setPendingSchedules(data || []);
+      });
+    return () => { active = false; };
   }, []);
 
   const handleScheduleDecision = async (item, approved) => {
@@ -124,7 +132,7 @@ export function ManagementAdminPanel({
   );
 
   const activeUsers = useMemo(
-    () => profiles.filter((u) => !u.disabled && !['admin', 'team_lead', 'srkp'].includes(u.role)),
+    () => profiles.filter((u) => !u.disabled && !['admin', 'team_lead', 'teamlead', 'srkp'].includes(u.role)),
     [profiles]
   );
 

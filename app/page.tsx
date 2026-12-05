@@ -1,16 +1,14 @@
-// @ts-nocheck
-'use client';
+﻿'use client';
 
 import { useEffect, useMemo, useState } from 'react';
 import {
   FileText, BarChart2, Trophy, Users, User, Bell, MoreVertical, Check, Plus,
-  Shield, Award, MapPin, EyeOff, Calendar, Send, LogOut, Megaphone,
-  ChevronDown, ChevronUp, Pencil, Copy, Trash2, Smartphone, Camera, Lock, Target, X
+  Shield, LogOut, Smartphone, Camera, Lock, Target, X
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import {
   isItemAllowedForMain, isItemFocusForMain, calculateMissedAndPotential,
-  getInitials, getTieredPrice, computeUserAchievements, REACTION_EMOJIS, ROLES
+  getInitials, REACTION_EMOJIS, DEFAULT_GLOBAL_PLANS
 } from '@/lib/trackerConfig';
 import AdminModal from '@/components/AdminModal';
 import TeamReportView from '@/components/TeamReportView';
@@ -20,9 +18,17 @@ import { ProfileAndEarningsTab } from '@/components/ProfileAndEarningsTab';
 import { ManagementAdminPanel } from '@/components/ManagementAdminPanel';
 
 export default function SalesTrackerApp() {
-  const [darkTheme, setDarkTheme] = useState(false);
-  useEffect(() => { try { if (localStorage.getItem('tracker_theme') === 'dark') setDarkTheme(true); } catch {} }, []);
-  const toggleTheme = () => { setDarkTheme((prev) => { const next = !prev; try { localStorage.setItem('tracker_theme', next ? 'dark' : 'light'); } catch {}; return next; }); };
+  const [darkTheme, setDarkTheme] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        return localStorage.getItem('tracker_theme') === 'dark';
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  });
+  const toggleTheme = () => { setDarkTheme((prev) => { const next = !prev; try { localStorage.setItem('tracker_theme', next ? 'dark' : 'light'); } catch {} return next; }); };
   useEffect(() => {
     try {
       const mode = darkTheme ? 'dark' : 'light';
@@ -33,7 +39,7 @@ export default function SalesTrackerApp() {
     } catch {}
   }, [darkTheme]);
 
-  const [session, setSession] = useState(null);
+  const [session, setSession] = useState<any>(null);
   const [authMode, setAuthMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,44 +48,67 @@ export default function SalesTrackerApp() {
 
   const [activeTab, setActiveTab] = useState('report');
   const [showTeamReport, setShowTeamReport] = useState(false);
-  const [profile, setProfile] = useState(null);
-  const [profiles, setProfiles] = useState([]);
-  const [catalog, setCatalog] = useState([]);
-  const [meetings, setMeetings] = useState([]);
-  const [shifts, setShifts] = useState([]);
-  const [posts, setPosts] = useState([]);
-  const [photoReports, setPhotoReports] = useState([]);
+  const [profile, setProfile] = useState<any>(null);
+  const [profiles, setProfiles] = useState<any[]>([]);
+  const [catalog, setCatalog] = useState<any[]>([]);
+  const [meetings, setMeetings] = useState<any[]>([]);
+  const [shifts, setShifts] = useState<any[]>([]);
+  const [posts, setPosts] = useState<any[]>([]);
+  const [photoReports, setPhotoReports] = useState<any[]>([]);
+  const [schedules, setSchedules] = useState<any[]>([]);
+  const [globalPlans, setGlobalPlans] = useState<any[]>([]);
 
   const [showAdmin, setShowAdmin] = useState(false);
+  const [showManagementPanel, setShowManagementPanel] = useState(false);
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
   const [showDailyPlanModal, setShowDailyPlanModal] = useState(false);
   const [selectedDayOffset, setSelectedDayOffset] = useState(0);
   const [baseTimestamp, setBaseTimestamp] = useState(0);
 
-  const [editingMeetingId, setEditingMeetingId] = useState(null);
-  const [selectedMain, setSelectedMain] = useState(null);
+  const [editingMeetingId, setEditingMeetingId] = useState<any>(null);
+  const [selectedMain, setSelectedMain] = useState<any>(null);
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
   const [showCrossPicker, setShowCrossPicker] = useState(false);
-  const [selectedCross, setSelectedCross] = useState([]);
-  const [selectedServices, setSelectedServices] = useState([]);
+  const [selectedCross, setSelectedCross] = useState<any[]>([]);
+  const [selectedServices, setSelectedServices] = useState<any[]>([]);
   const [mpPlatform, setMpPlatform] = useState('Android');
-  const [mpInstalled, setMpInstalled] = useState(null);
-  const [comboApproved, setComboApproved] = useState(null);
-  const [isPensioner, setIsPensioner] = useState(null);
+  const [mpInstalled, setMpInstalled] = useState<any>(null);
+  const [comboApproved, setComboApproved] = useState<any>(null);
+  const [isPensioner, setIsPensioner] = useState<any>(null);
 
   const [reportSubTab, setReportSubTab] = useState('meetings');
   const [historyPeriod, setHistoryPeriod] = useState('today');
-  const [expandedMeetings, setExpandedMeetings] = useState({});
-  const [reportCommentDrafts, setReportCommentDrafts] = useState({});
-
-  const [topSubTab, setTopSubTab] = useState('plans');
-  const [selectedLC, setSelectedLC] = useState('Все ЛЦ');
+  const [expandedMeetings, setExpandedMeetings] = useState<Record<string, boolean>>({});
   const [crossEmployeeFilter, setCrossEmployeeFilter] = useState('ALL');
-  const [commentDrafts, setCommentDrafts] = useState({});
+
+  const loadAllData = async (uid: string) => {
+    setLoading(true);
+    const [pRes, allPRes, catRes, mRes, sRes, postRes, photoRes, schedRes, plansRes] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', uid).single(),
+      supabase.from('profiles').select('*').order('full_name'),
+      supabase.from('catalog_items').select('*').order('sort_order'),
+      supabase.from('meetings').select('*').order('created_at', { ascending: false }),
+      supabase.from('shifts').select('*'),
+      supabase.from('posts').select('*').order('created_at', { ascending: false }),
+      supabase.from('photo_reports').select('*'),
+      supabase.from('schedules').select('*').eq('user_id', uid),
+      supabase.from('global_plans').select('*'),
+    ]);
+    if (pRes.data) setProfile(pRes.data);
+    if (allPRes.data) setProfiles(allPRes.data);
+    if (catRes.data) setCatalog(catRes.data);
+    if (mRes.data) setMeetings(mRes.data);
+    if (sRes.data) setShifts(sRes.data);
+    if (postRes.data) setPosts(postRes.data);
+    if (photoRes.data) setPhotoReports(photoRes.data || []);
+    if (schedRes.data) setSchedules(schedRes.data || []);
+    if (plansRes.data) setGlobalPlans(plansRes.data || []);
+    setLoading(false);
+  };
 
   useEffect(() => {
-    setBaseTimestamp(Date.now());
     supabase.auth.getSession().then(({ data: { session: s } }) => {
+      setBaseTimestamp(Date.now());
       setSession(s);
       if (s) loadAllData(s.user.id);
       else setLoading(false);
@@ -91,27 +120,6 @@ export default function SalesTrackerApp() {
     });
     return () => subscription.unsubscribe();
   }, []);
-
-  const loadAllData = async (uid) => {
-    setLoading(true);
-    const [pRes, allPRes, catRes, mRes, sRes, postRes, photoRes] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', uid).single(),
-      supabase.from('profiles').select('*').order('full_name'),
-      supabase.from('catalog_items').select('*').order('sort_order'),
-      supabase.from('meetings').select('*').order('created_at', { ascending: false }),
-      supabase.from('shifts').select('*'),
-      supabase.from('posts').select('*').order('created_at', { ascending: false }),
-      supabase.from('photo_reports').select('*'),
-    ]);
-    if (pRes.data) setProfile(pRes.data);
-    if (allPRes.data) setProfiles(allPRes.data);
-    if (catRes.data) setCatalog(catRes.data);
-    if (mRes.data) setMeetings(mRes.data);
-    if (sRes.data) setShifts(sRes.data);
-    if (postRes.data) setPosts(postRes.data);
-    if (photoRes.data) setPhotoReports(photoRes.data || []);
-    setLoading(false);
-  };
 
   const handleAuth = async (e) => {
     e.preventDefault();
@@ -220,7 +228,7 @@ export default function SalesTrackerApp() {
   const handleSaveMeeting = async () => {
     if (!activeMainObject || !session) return;
     if (activeMainObject.show_mp && mpInstalled === null) return;
-    const tags = [];
+    const tags: string[] = [];
     if (mpInstalled) tags.push('МП');
     if (activeMainObject.name.includes('Х5')) tags.push('Х5');
     if (comboApproved) tags.push('Комбо');
@@ -279,7 +287,6 @@ export default function SalesTrackerApp() {
   };
 
   const myMeetings = useMemo(() => meetings.filter((m) => m.user_id === session?.user?.id), [meetings, session]);
-  const myAchievements = useMemo(() => computeUserAchievements(myMeetings, targetDateStr.slice(0, 7)), [myMeetings, targetDateStr]);
 
   const filteredHistoryMeetings = useMemo(() => {
     if (!baseTimestamp) return [];
@@ -464,17 +471,39 @@ export default function SalesTrackerApp() {
             <div className="bg-white rounded-2xl p-3.5 shadow-sm space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-gray-700">График на 7 дней</span>
-                <button onClick={() => setActiveTab('profile')} className="text-indigo-600 font-semibold hover:underline">подробнее →</button>
+                <button onClick={() => setActiveTab('schedule')} className="text-indigo-600 font-semibold hover:underline">подробнее →</button>
               </div>
               <div className="grid grid-cols-7 gap-2">
                 {weekDays.map((d) => {
                   const active = d.offset === selectedDayOffset;
+                  const sched = schedules.find((s) => s.date === d.dateStr && s.status !== 'rejected');
+                  const shift = shifts.find((s) => s.user_id === session.user.id && (s.shift_date === d.dateStr || s.date === d.dateStr));
+                  let badgeText = '+';
+                  let badgeColor = 'text-gray-400';
+                  if (sched) {
+                    if (sched.type === 'absent') { badgeText = 'В'; badgeColor = 'text-red-500 font-bold'; }
+                    else if (sched.type === 'sick') { badgeText = 'Б'; badgeColor = 'text-amber-500 font-bold'; }
+                    else if (sched.type === 'vacation') { badgeText = 'О'; badgeColor = 'text-sky-500 font-bold'; }
+                    else if (sched.start_time && sched.end_time) {
+                      const [sh, sm] = String(sched.start_time).slice(0, 5).split(':').map(Number);
+                      const [eh, em] = String(sched.end_time).slice(0, 5).split(':').map(Number);
+                      const hrs = Math.max(0, Math.round((eh + em / 60) - (sh + sm / 60)));
+                      badgeText = hrs > 0 ? `${hrs}ч` : 'Раб';
+                      badgeColor = 'text-emerald-600 font-bold';
+                    } else {
+                      badgeText = 'Раб';
+                      badgeColor = 'text-emerald-600 font-bold';
+                    }
+                  } else if (shift) {
+                    badgeText = shift.status === 'off' ? 'В' : 'Раб';
+                    badgeColor = shift.status === 'off' ? 'text-red-500 font-bold' : 'text-emerald-600 font-bold';
+                  }
                   return (
                     <button key={d.dateStr} onClick={() => setSelectedDayOffset(d.offset)}
                       className={`py-2 rounded-xl flex flex-col items-center border transition ${active ? 'border-indigo-500 bg-indigo-50/70' : 'border-gray-100 bg-gray-50 hover:bg-gray-100'}`}>
                       <span className="text-xs font-bold text-gray-800">{d.dayNum}</span>
                       <span className="text-[10px] text-gray-400">{d.dayName}</span>
-                      <span className="text-xs text-gray-400 mt-0.5">+</span>
+                      <span className={`text-xs mt-0.5 ${badgeColor}`}>{badgeText}</span>
                     </button>
                   );
                 })}
@@ -730,16 +759,41 @@ export default function SalesTrackerApp() {
 
         {activeTab === 'info' && showTeamReport && (
           <main className="p-4 md:py-6">
-            <TeamReportView profiles={profiles} meetings={meetings} catalog={catalog} onBack={() => setShowTeamReport(false)} />
+            <TeamReportView profiles={profiles} meetings={meetings} onBack={() => setShowTeamReport(false)} />
           </main>
         )}
 
         {activeTab === 'info' && !showTeamReport && (
           <main className="p-4 md:py-6 space-y-5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h1 className="text-xl font-bold">Чаты и лента</h1>
-              <button onClick={() => setShowTeamReport(true)} className="px-4 py-2 rounded-full bg-[#4F46E5] text-white text-xs font-bold shadow-sm">📊 Дашборд команды</button>
+              <div className="flex items-center gap-2">
+                {isAdminOrTL && (
+                  <button
+                    onClick={() => setShowManagementPanel((prev) => !prev)}
+                    className={`px-4 py-2 rounded-full text-xs font-bold shadow-sm transition ${
+                      showManagementPanel
+                        ? 'bg-indigo-100 text-[#4F46E5]'
+                        : 'bg-white border border-indigo-200 text-[#4F46E5]'
+                    }`}
+                  >
+                    ⚙️ Управление
+                  </button>
+                )}
+                <button onClick={() => setShowTeamReport(true)} className="px-4 py-2 rounded-full bg-[#4F46E5] text-white text-xs font-bold shadow-sm">📊 Дашборд команды</button>
+              </div>
             </div>
+            {isAdminOrTL && showManagementPanel && (
+              <ManagementAdminPanel
+                profile={profile}
+                profiles={profiles}
+                meetings={meetings}
+                catalog={catalog}
+                photoReports={photoReports}
+                targetDateStr={targetDateStr}
+                onRefreshData={() => loadAllData(session.user.id)}
+              />
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {posts.map((p) => (
                 <div key={p.id} className="bg-white rounded-2xl p-5 shadow-sm space-y-1.5">
@@ -758,7 +812,7 @@ export default function SalesTrackerApp() {
               currentUserId={session?.user?.id}
               profiles={profiles}
               meetings={meetings}
-              plans={catalog.filter((c) => c.category === 'main')}
+              plans={globalPlans.length > 0 ? globalPlans : DEFAULT_GLOBAL_PLANS}
               targetDateStr={targetDateStr}
             />
           </main>
@@ -903,25 +957,14 @@ export default function SalesTrackerApp() {
         )}
 
         {activeTab === 'profile' && (
-          <main className="p-4 md:py-6 space-y-4">
-            <div className="bg-white rounded-3xl p-6 shadow-sm space-y-2">
-              <h2 className="text-xl font-bold text-gray-900">{profile?.full_name}</h2>
-              <p className="text-xs text-gray-500">{profile?.position_title} · {profile?.lc_name}</p>
-            </div>
-            <div className="bg-white rounded-3xl p-5 shadow-sm space-y-3">
-              <div className="font-bold text-sm flex items-center gap-1.5"><Award className="w-4 h-4 text-indigo-600" /> Достижения (8 треков)</div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                {myAchievements.map((ach) => (
-                  <div key={ach.id} className="bg-[#F4F5F8] rounded-2xl p-3.5 space-y-1">
-                    <div className="text-lg">{ach.icon}</div>
-                    <div className="font-bold text-sm">{ach.best ? ach.best.name : ach.title}</div>
-                    <div className="text-xs text-gray-600">
-                      {ach.next ? `${ach.val} из ${ach.next.target} (${ach.next.name})` : `Максимум: ${ach.val}`}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+          <main className="p-4 md:py-6">
+            <ProfileAndEarningsTab
+              profile={profile}
+              meetings={meetings}
+              targetDateStr={targetDateStr}
+              onOpenSchedule={() => setActiveTab('schedule')}
+              onProfileUpdated={(patch) => setProfile((prev) => (prev ? { ...prev, ...patch } : prev))}
+            />
           </main>
         )}
       </div>

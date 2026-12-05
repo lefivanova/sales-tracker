@@ -1,8 +1,7 @@
-// @ts-nocheck
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Trophy, Award, Flame, Eye, EyeOff, ChevronDown } from 'lucide-react';
+import { Award, Flame, Eye, EyeOff, ChevronDown } from 'lucide-react';
 import { computeUserAchievements, getInitials } from '@/lib/trackerConfig';
 
 function calcPlanPoints(fact, base, plan) {
@@ -30,7 +29,7 @@ function getMeetingProductStats(meetings, plan) {
   let base = 0;
 
   for (const m of meetings || []) {
-    const names = [];
+    const names: string[] = [];
     if (m.main_product?.name) names.push(String(m.main_product.name).toLowerCase());
     for (const c of m.cross_products || []) {
       if (c?.name) names.push(String(c.name).toLowerCase());
@@ -60,12 +59,12 @@ export function TopSectionTab({
   meetings = [],
   plans = [],
   targetDateStr = '',
-}) {
+}: any) {
   const [subTab, setSubTab] = useState('plans');
   const [period, setPeriod] = useState('month');
   const [metric, setMetric] = useState('total');
   const [hideMyIncome, setHideMyIncome] = useState(false);
-  const [expandedId, setExpandedId] = useState(null);
+  const [expandedId, setExpandedId] = useState<any>(null);
   const [selectedLc, setSelectedLc] = useState('');
 
   const filteredMeetings = useMemo(() => {
@@ -91,15 +90,15 @@ export function TopSectionTab({
   const activeUsers = useMemo(
     () =>
       (profiles || []).filter(
-        (u) => !u.disabled && !['admin', 'team_lead', 'srkp'].includes(u.role)
+        (u) => !u.disabled && !['admin', 'team_lead', 'teamlead', 'srkp'].includes(u.role)
       ),
     [profiles]
   );
 
   const lcList = useMemo(() => {
-    const set = new Set();
+    const set = new Set<string>();
     for (const u of activeUsers) {
-      if (u.lc_name) set.add(u.lc_name);
+      if (u.lc_name) set.add(String(u.lc_name));
     }
     return [...set].sort();
   }, [activeUsers]);
@@ -242,7 +241,7 @@ export function TopSectionTab({
       buildNom('pension', 'Пенсионатор', 'Больше всего пенсий', (x) => x.pension, (v) => `${v} шт.`),
       buildNom('kids', 'Картмейкер', 'Больше всего детских карт', (x) => x.kids, (v) => `${v} шт.`),
       buildNom('sim', 'Абонент не абонент', 'Больше всего выдач СИМ', (x) => x.sim, (v) => `${v} шт.`),
-    ].filter(Boolean);
+    ].filter((x): x is NonNullable<typeof x> => Boolean(x));
   }, [visibleUsers, filteredMeetings]);
 
   const maxScore = Math.max(1, ...(plans || []).map((p) => Number(p.weight || 1) * 3));

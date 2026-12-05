@@ -1,7 +1,6 @@
-// @ts-nocheck
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { History, ChevronDown } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
@@ -92,7 +91,7 @@ function formatDateTime(val) {
 
 export function ScheduleHistoryAccordion({ userId, date }) {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState(null);
+  const [items, setItems] = useState<any[] | null>(null);
   const [loading, setLoading] = useState(false);
 
   const loadHistory = async () => {
@@ -111,15 +110,19 @@ export function ScheduleHistoryAccordion({ userId, date }) {
     setLoading(false);
   };
 
-  useEffect(() => {
-    if (open && items === null) loadHistory();
-  }, [open, items]);
+  const handleToggle = () => {
+    const nextOpen = !open;
+    setOpen(nextOpen);
+    if (nextOpen && items === null) {
+      loadHistory();
+    }
+  };
 
   return (
     <div className="mt-2 mb-3 border-t border-gray-100 pt-3">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={handleToggle}
         className="flex items-center gap-2 w-full text-left text-xs font-bold text-gray-500 hover:text-gray-800 transition"
       >
         <History className="w-4 h-4 text-gray-400" />

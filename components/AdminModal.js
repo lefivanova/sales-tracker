@@ -356,22 +356,28 @@ export default function AdminModal({
                         <div className="text-xs text-gray-500 truncate">{u.email}</div>
                       </div>
                       <select
-                        value={u.role}
+                        value={u.role === 'employee' ? 'agent' : u.role === 'teamlead' ? 'team_lead' : (u.role || 'agent')}
                         onChange={(e) =>
                           handleUpdateUser(u.id, {
                             role: e.target.value,
                             position_title:
                               e.target.value === 'admin'
                                 ? 'Администратор'
-                                : e.target.value === 'teamlead'
+                                : e.target.value === 'team_lead'
                                 ? 'Тимлид'
+                                : e.target.value === 'srkp'
+                                ? 'СРКП'
+                                : e.target.value === 'outsource'
+                                ? 'Аутсорс'
                                 : 'Специалист',
                           })
                         }
                         className="bg-indigo-50 text-indigo-700 font-semibold text-xs rounded-xl px-2.5 py-1.5 shrink-0"
                       >
-                        <option value="employee">Сотрудник</option>
-                        <option value="teamlead">Тимлид</option>
+                        <option value="agent">Сотрудник</option>
+                        <option value="outsource">Аутсорс</option>
+                        <option value="team_lead">Тимлид</option>
+                        <option value="srkp">СРКП</option>
                         <option value="admin">Админ</option>
                       </select>
                     </div>
@@ -392,9 +398,15 @@ export default function AdminModal({
                         onBlur={(e) =>
                           handleUpdateUser(u.id, { position_title: e.target.value })
                         }
-                        placeholder="Должность" />
-                      <input type="text" defaultValue={u.teamlead_name || ''} onBlur={(e) => handleUpdateUser(u.id, { teamlead_name: e.target.value })} placeholder="Тимлид (например, Бегишев Г.)"
+                        placeholder="Должность"
                         className="bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs"
+                      />
+                      <input
+                        type="text"
+                        defaultValue={u.teamlead_name || ''}
+                        onBlur={(e) => handleUpdateUser(u.id, { teamlead_name: e.target.value })}
+                        placeholder="Тимлид (например, Бегишев Г.)"
+                        className="col-span-2 bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs"
                       />
                     </div>
                   </div>

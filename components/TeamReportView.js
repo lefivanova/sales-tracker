@@ -18,7 +18,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 
-export default function TeamReportView({ profiles, meetings, catalog, onBack }) {
+export default function TeamReportView({ profiles, meetings, onBack }) {
   const [topNav, setTopNav] = useState('today'); // today | metrics | team
   const [subNav, setSubNav] = useState('period_report'); // period_report | cross_sales | insights
 

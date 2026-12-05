@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -52,17 +51,17 @@ export function EmployeeScheduleTab({ profile, currentDateStr }) {
   }, [todayStr]);
 
   const [viewMonth, setViewMonth] = useState(initialYM);
-  const [rows, setRows] = useState([]);
+  const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   const [multiMode, setMultiMode] = useState(false);
   const [intervalView, setIntervalView] = useState(false);
-  const [selectedDates, setSelectedDates] = useState(new Set());
+  const [selectedDates, setSelectedDates] = useState<Set<string>>(new Set());
   const [showHelp, setShowHelp] = useState(false);
   const [showTemplate, setShowTemplate] = useState(false);
 
-  const [modalState, setModalState] = useState(null);
+  const [modalState, setModalState] = useState<any>(null);
   const [formType, setFormType] = useState('work');
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('21:00');
@@ -79,7 +78,7 @@ export function EmployeeScheduleTab({ profile, currentDateStr }) {
     setTimeout(() => setToast(null), 2400);
   };
 
-  const loadMonth = async (ymObj) => {
+  const loadMonth = async (ymObj = viewMonth) => {
     if (!profile?.id) return;
     setLoading(true);
     const prefix = ymStr(ymObj.year, ymObj.month);
@@ -97,7 +96,24 @@ export function EmployeeScheduleTab({ profile, currentDateStr }) {
   };
 
   useEffect(() => {
-    loadMonth(viewMonth);
+    if (!profile?.id) return;
+    let active = true;
+    const prefix = ymStr(viewMonth.year, viewMonth.month);
+    const lastDay = new Date(viewMonth.year, viewMonth.month + 1, 0).getDate();
+    supabase
+      .from('schedules')
+      .select('*')
+      .eq('user_id', profile.id)
+      .gte('date', `${prefix}-01`)
+      .lte('date', `${prefix}-${pad2(lastDay)}`)
+      .neq('status', 'deleted')
+      .order('date', { ascending: true })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (!error) setRows(data || []);
+        setLoading(false);
+      });
+    return () => { active = false; };
   }, [viewMonth, profile?.id]);
 
   const entriesByDate = useMemo(() => {
@@ -139,7 +155,7 @@ export function EmployeeScheduleTab({ profile, currentDateStr }) {
 
   const norm = useMemo(() => getMonthNorm(viewMonth.year, viewMonth.month), [viewMonth]);
 
-  const openEditor = (datesList, existing = []) => {
+  const openEditor = (datesList: string[], existing: any[] = []) => {
     const first = existing[0];
     setFormType(first?.type || 'work');
     setStartTime(first?.start_time ? String(first.start_time).slice(0, 5) : '09:00');
@@ -206,7 +222,7 @@ export function EmployeeScheduleTab({ profile, currentDateStr }) {
     setSaving(true);
     const daysInMonth = new Date(viewMonth.year, viewMonth.month + 1, 0).getDate();
     const tpl = TEMPLATES.find((t) => t.key === tplKey) || TEMPLATES[0];
-    const batch = [];
+    const batch: any[] = [];
 
     for (let day = 1; day <= daysInMonth; day++) {
       const ds = dateStr(viewMonth.year, viewMonth.month, day);
@@ -244,6 +260,7 @@ export function EmployeeScheduleTab({ profile, currentDateStr }) {
   };
 
   const shiftMonth = (delta) => {
+    setLoading(true);
     setViewMonth((prev) => {
       let m = prev.month + delta;
       let y = prev.year;
