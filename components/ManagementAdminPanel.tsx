@@ -11,9 +11,13 @@ import {
   Check,
   X,
   RefreshCw,
+  Plus,
+  Trash2,
+  Save,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getMonthNorm } from '@/components/ScheduleHistoryModule';
+import { DEFAULT_GLOBAL_PLANS, evaluatePlanForMeetings } from '@/lib/trackerConfig';
 
 const NAV_GROUPS = [
   { key: 'dashboard', label: 'Сегодня', icon: LayoutDashboard },
@@ -30,6 +34,8 @@ export function ManagementAdminPanel({
   meetings = [],
   catalog = [],
   photoReports = [],
+  globalPlans = [],
+  onSaveGlobalPlans,
   targetDateStr = '',
   onRefreshData,
 }: any) {
@@ -41,6 +47,84 @@ export function ManagementAdminPanel({
   const [busyId, setBusyId] = useState<any>(null);
   const [userSearch, setUserSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+
+  const [plansDraft, setPlansDraft] = useState<any[]>(() =>
+    (globalPlans.length > 0 ? globalPlans : DEFAULT_GLOBAL_PLANS).map((p: any, idx: number) => ({
+      id: p.id || `plan_${Date.now()}_${idx}`,
+      title: p.title || p.target_product || 'Новый план',
+      target_product: p.target_product || '',
+      target_variant: p.target_variant || '',
+      type: p.type || 'percent',
+      target_value: Number(p.target_value ?? 15),
+      weight: Number(p.weight ?? 1),
+      base_products: Array.isArray(p.base_products) ? [...p.base_products] : [],
+    }))
+  );
+  const [savingPlans, setSavingPlans] = useState(false);
+
+  const allProductNames = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...catalog.map((c: any) => c.name),
+          'ДК', 'ДК 14-17', 'ДК Нерезидент', 'ДК Only', 'Х5', 'Х5 Нерезидент',
+          'КК1', 'КК2', 'RE', 'Семейный', 'СИМ', 'Кредитный лимит', 'Кросс СИМ',
+          'БС (покупка акций от 1000р)', 'Смарт (30+30)', 'Финансовая защита', 'VOC',
+        ])
+      ).filter(Boolean),
+    [catalog]
+  );
+
+  const handlePlanFieldChange = (planId: string, field: string, value: any) => {
+    setPlansDraft((prev) => prev.map((p) => (p.id === planId ? { ...p, [field]: value } : p)));
+  };
+
+  const handleToggleBaseProduct = (planId: string, prodName: string) => {
+    setPlansDraft((prev) =>
+      prev.map((p) => {
+        if (p.id !== planId) return p;
+        const exists = (p.base_products || []).includes(prodName);
+        const nextBase = exists
+          ? p.base_products.filter((b: string) => b !== prodName)
+          : [...(p.base_products || []), prodName];
+        return { ...p, base_products: nextBase };
+      })
+    );
+  };
+
+  const handleAddPlanRow = () => {
+    const firstProd = catalog[0]?.name || 'Кредитный лимит';
+    setPlansDraft((prev) => [
+      ...prev,
+      {
+        id: `plan_${Date.now()}`,
+        title: `План: ${firstProd}`,
+        target_product: firstProd,
+        target_variant: '',
+        type: 'percent',
+        target_value: 20,
+        weight: 1,
+        base_products: ['ДК', 'Х5'],
+      },
+    ]);
+  };
+
+  const handleDeletePlanRow = async (planId: string) => {
+    setPlansDraft((prev) => prev.filter((p) => p.id !== planId));
+    try {
+      await supabase.from('global_plans').delete().eq('id', planId);
+    } catch {}
+  };
+
+  const handleSaveAllPlans = async () => {
+    setSavingPlans(true);
+    try {
+      await onSaveGlobalPlans?.(plansDraft);
+      showToast('Конструктор KPI сохранён');
+    } finally {
+      setSavingPlans(false);
+    }
+  };
 
   const showToast = (msg) => {
     setToast(msg);
@@ -405,35 +489,156 @@ export function ManagementAdminPanel({
       )}
 
       {activeTab === 'plans' && (
-        <div className="bg-white rounded-3xl p-4 shadow-sm border border-gray-100 space-y-3">
-          <h3 className="font-extrabold text-sm text-gray-900">Цели и план-факт</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {catalog
-              .filter((c) => c.category === 'main')
-              .map((item) => {
-                const fact = meetings.filter(
-                  (m) => m.main_product?.id === item.id || m.main_product?.name === item.name
-                ).length;
-                const target = Number(item.daily_plan || 5);
-                const pct = target > 0 ? Math.min(100, Math.round((fact / target) * 100)) : 0;
-                return (
-                  <div
-                    key={item.id}
-                    className="p-3.5 rounded-2xl border border-gray-100 bg-gray-50/60 space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-xs text-gray-900">{item.name}</span>
-                      <span className="text-xs font-extrabold text-[#4F46E5]">{pct}%</span>
+        <div className="bg-white rounded-3xl p-4 shadow-sm border border-gray-100 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-extrabold text-sm text-gray-900">
+                Конструктор показателей и процентов (KPI)
+              </h3>
+              <p className="text-xs text-gray-400">
+                Выберите, от каких продуктов считать % и какой план выставить для дашборда и рейтинга
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleAddPlanRow}
+                className="px-3.5 py-2 rounded-xl bg-indigo-50 text-[#4F46E5] hover:bg-indigo-100 text-xs font-extrabold flex items-center gap-1.5 transition"
+              >
+                <Plus className="w-3.5 h-3.5" /> Добавить показатель
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveAllPlans}
+                disabled={savingPlans}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition"
+              >
+                <Save className="w-3.5 h-3.5" />
+                {savingPlans ? 'Сохранение...' : 'Сохранить'}
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {plansDraft.map((pl) => {
+              const { fact, base, pct } = evaluatePlanForMeetings(meetings, pl);
+              return (
+                <div
+                  key={pl.id}
+                  className="p-4 rounded-2xl border border-gray-100 bg-gray-50/60 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs font-extrabold text-[#4F46E5]">
+                      Текущий результат: {pl.type === 'count' ? `${fact} шт` : `${pct}% (${fact}/${base})`} · План: {pl.target_value}{pl.type === 'count' ? ' шт' : '%'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePlanRow(pl.id)}
+                      className="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" /> Удалить
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+                    <div className="sm:col-span-2">
+                      <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">
+                        Название в дашборде
+                      </div>
+                      <input
+                        type="text"
+                        value={pl.title || ''}
+                        onChange={(e) => handlePlanFieldChange(pl.id, 'title', e.target.value)}
+                        className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-900"
+                      />
                     </div>
-                    <div className="text-[11px] text-gray-500">
-                      Факт: <b>{fact}</b> · Цель: <b>{target}</b>
+                    <div>
+                      <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">
+                        Целевой продукт
+                      </div>
+                      <input
+                        type="text"
+                        value={pl.target_product || ''}
+                        onChange={(e) =>
+                          handlePlanFieldChange(pl.id, 'target_product', e.target.value)
+                        }
+                        className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800"
+                      />
                     </div>
-                    <div className="h-2 rounded-full bg-gray-200 overflow-hidden">
-                      <div className="h-full bg-[#4F46E5] rounded-full" style={{ width: `${pct}%` }} />
+                    <div>
+                      <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">
+                        Вариант (напр. ТР+)
+                      </div>
+                      <input
+                        type="text"
+                        value={pl.target_variant || ''}
+                        onChange={(e) =>
+                          handlePlanFieldChange(pl.id, 'target_variant', e.target.value)
+                        }
+                        placeholder="Любой"
+                        className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-700"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <div>
+                        <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">
+                          Тип
+                        </div>
+                        <select
+                          value={pl.type || 'percent'}
+                          onChange={(e) => handlePlanFieldChange(pl.id, 'type', e.target.value)}
+                          className="w-full bg-white border border-gray-200 rounded-xl px-2 py-2 text-xs font-bold text-indigo-700"
+                        >
+                          <option value="percent">%</option>
+                          <option value="count">Шт.</option>
+                        </select>
+                      </div>
+                      <div>
+                        <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">
+                          План
+                        </div>
+                        <input
+                          type="number"
+                          value={pl.target_value ?? 0}
+                          onChange={(e) =>
+                            handlePlanFieldChange(pl.id, 'target_value', Number(e.target.value))
+                          }
+                          className="w-full bg-white border border-gray-200 rounded-xl px-2.5 py-2 text-xs font-extrabold text-gray-900"
+                        />
+                      </div>
                     </div>
                   </div>
-                );
-              })}
+
+                  {pl.type !== 'count' && (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="text-[11px] font-bold text-gray-600">
+                        От каких продуктов считать % (база):
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {allProductNames.map((prodName) => {
+                          const active = (pl.base_products || []).includes(prodName);
+                          return (
+                            <button
+                              key={prodName}
+                              type="button"
+                              onClick={() => handleToggleBaseProduct(pl.id, prodName)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                                active
+                                  ? 'bg-[#4F46E5] text-white border-[#4F46E5]'
+                                  : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-100'
+                              }`}
+                            >
+                              {active ? '✓ ' : '+ '}
+                              {prodName}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

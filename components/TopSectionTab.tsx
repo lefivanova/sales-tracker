@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Award, Flame, Eye, EyeOff, ChevronDown } from 'lucide-react';
-import { computeUserAchievements, getInitials } from '@/lib/trackerConfig';
+import { computeUserAchievements, evaluatePlanForMeetings, getInitials } from '@/lib/trackerConfig';
 
 function calcPlanPoints(fact, base, plan) {
   const target = Number(plan.target_value || 0);
@@ -20,36 +20,7 @@ function calcPlanPoints(fact, base, plan) {
 }
 
 function getMeetingProductStats(meetings, plan) {
-  const targetName = String(plan.target_product || '').toLowerCase();
-  const baseList = Array.isArray(plan.base_products)
-    ? plan.base_products.map((s) => String(s).toLowerCase())
-    : [];
-
-  let fact = 0;
-  let base = 0;
-
-  for (const m of meetings || []) {
-    const names: string[] = [];
-    if (m.main_product?.name) names.push(String(m.main_product.name).toLowerCase());
-    for (const c of m.cross_products || []) {
-      if (c?.name) names.push(String(c.name).toLowerCase());
-    }
-    for (const s of m.services || []) {
-      if (s?.name) names.push(String(s.name).toLowerCase());
-    }
-
-    const matchedTarget = names.some((n) => n.includes(targetName) || targetName.includes(n));
-    if (matchedTarget) fact += 1;
-
-    if (plan.type === 'percent') {
-      const matchedBase =
-        baseList.length === 0
-          ? true
-          : names.some((n) => baseList.some((b) => n.includes(b) || b.includes(n)));
-      if (matchedBase) base += 1;
-    }
-  }
-
+  const { fact, base } = evaluatePlanForMeetings(meetings, plan);
   return { fact, base };
 }
 
@@ -461,7 +432,7 @@ export function TopSectionTab({
                   {row.perPlan.map((item) => (
                     <div key={item.plan.id} className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-gray-700 truncate pr-2">
-                        {item.plan.target_product}
+                        {item.plan.title || item.plan.target_product}
                         {(item.plan.weight || 1) > 1 && (
                           <span className="ml-1 text-[10px] font-extrabold text-[#4F46E5]">
                             ×{item.plan.weight}

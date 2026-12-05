@@ -17,8 +17,15 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
+import { DEFAULT_GLOBAL_PLANS, evaluatePlanForMeetings } from '@/lib/trackerConfig';
 
-export default function TeamReportView({ profiles, meetings, onBack }) {
+export default function TeamReportView({
+  profiles,
+  meetings,
+  catalog,
+  globalPlans,
+  onBack,
+}) {
   const [topNav, setTopNav] = useState('today'); // today | metrics | team
   const [subNav, setSubNav] = useState('period_report'); // period_report | cross_sales | insights
 
@@ -39,31 +46,71 @@ export default function TeamReportView({ profiles, meetings, onBack }) {
   const [sortAsc, setSortAsc] = useState(false);
   const [showColPicker, setShowColPicker] = useState(false);
 
-  const allColumns = useMemo(
-    () => [
-      { id: 'meetings_cnt', label: 'Встречи (шт.)', type: 'count' },
-      { id: 'total_sum', label: 'Заработок (₽)', type: 'money' },
-      { id: 'bs_cnt', label: 'БС (покупка акций от 1000р)', type: 'count' },
-      { id: 'friend_cnt', label: 'Приведи друга', type: 'count' },
-      { id: 'conv_dk', label: '% Транзакция ДК', type: 'percent' },
-      { id: 'conv_kl', label: '% Транзакции КЛ', type: 'percent' },
-      { id: 'fz_kk2', label: 'Финансовая защита КК2', type: 'count' },
-      { id: 'voc_5', label: 'VOC 5 на встрече', type: 'count' },
-      { id: 'voc_said', label: 'VOC проговорил', type: 'count' },
-      { id: 'smart_cnt', label: 'Смарт (30+30)', type: 'count' },
-      { id: 'mp_conv', label: '% Установка МП', type: 'percent' },
-    ],
-    []
+  const activePlans = useMemo(
+    () => (globalPlans && globalPlans.length > 0 ? globalPlans : DEFAULT_GLOBAL_PLANS),
+    [globalPlans]
   );
 
-  const [visibleCols, setVisibleCols] = useState([
-    'bs_cnt',
-    'friend_cnt',
-    'conv_dk',
-    'conv_kl',
-    'fz_kk2',
-    'voc_5',
+  const dynamicProductNames = useMemo(() => {
+    const namesSet = new Set();
+    for (const c of catalog || []) {
+      if (c?.name) namesSet.add(String(c.name));
+    }
+    for (const m of meetings || []) {
+      if (m.main_product?.name) namesSet.add(String(m.main_product.name));
+      for (const cr of m.cross_products || []) {
+        if (cr?.name) namesSet.add(String(cr.name));
+      }
+      for (const sr of m.services || []) {
+        if (sr?.name) namesSet.add(String(sr.name));
+      }
+    }
+    return Array.from(namesSet);
+  }, [catalog, meetings]);
+
+  const allColumns = useMemo(() => {
+    const baseCols = [
+      { id: 'meetings_cnt', label: 'Встречи (шт.)', type: 'count', category: 'base' },
+      { id: 'total_sum', label: 'Заработок (₽)', type: 'money', category: 'base' },
+      { id: 'mp_conv', label: '% Установка МП', type: 'percent', category: 'base' },
+    ];
+
+    const planCols = (activePlans || []).map((pl) => ({
+      id: `plan__${pl.id}`,
+      label: pl.title || pl.target_product,
+      type: pl.type === 'count' ? 'count' : 'percent',
+      category: 'kpi',
+      planObj: pl,
+    }));
+
+    const existingLabels = new Set(
+      [...baseCols, ...planCols].map((c) => String(c.label).toLowerCase())
+    );
+
+    const productCols = [];
+    for (const prodName of dynamicProductNames) {
+      const lower = prodName.toLowerCase();
+      const catItem = (catalog || []).find((c) => c.name === prodName);
+      const catType = catItem?.category || 'product';
+      productCols.push({
+        id: `prod__${prodName}`,
+        label: existingLabels.has(lower) ? `${prodName} (шт.)` : prodName,
+        type: 'count',
+        category: catType,
+        productName: prodName,
+      });
+    }
+
+    return [...baseCols, ...planCols, ...productCols];
+  }, [activePlans, dynamicProductNames, catalog]);
+
+  const [visibleCols, setVisibleCols] = useState(() => [
+    'meetings_cnt',
+    'total_sum',
     'mp_conv',
+    ...(globalPlans && globalPlans.length > 0 ? globalPlans : DEFAULT_GLOBAL_PLANS).map(
+      (p) => `plan__${p.id}`
+    ),
   ]);
 
   const applyPreset = (id) => {
@@ -121,83 +168,23 @@ export default function TeamReportView({ profiles, meetings, onBack }) {
     [profiles]
   );
 
-  // Расчёт 9 целевых планов из global_plans и app_settings
   const kpiCards = useMemo(() => {
     const monthPrefix = new Date().toISOString().slice(0, 7);
     const mList = meetings.filter((m) => m.meeting_date?.startsWith(monthPrefix));
 
-    const countMain = (names) =>
-      mList.filter((m) => names.includes(m.main_product?.name)).length;
-    const countMainTrPlus = (names) =>
-      mList.filter(
-        (m) => names.includes(m.main_product?.name) && m.main_product?.variant === 'ТР+'
-      ).length;
-    const countCross = (names) =>
-      mList.filter((m) => (m.cross_products || []).some((c) => names.includes(c.name)))
-        .length;
-    const countService = (names) =>
-      mList.filter((m) => (m.services || []).some((s) => names.includes(s.name))).length;
-
-    const pct = (num, den) => (den > 0 ? Math.round((num / den) * 100) : 0);
-
-    const baseCards = countMain(['ДК', 'ДК 14-17', 'ДК Only', 'Х5', 'КК1', 'КК2', 'RE', 'Семейный', 'СИМ']);
-    const klBase = countMain(['ДК', 'Х5', 'ДК Only']);
-    const klCnt = countCross(['Кредитный лимит']);
-    const klTrPlus = mList.filter((m) =>
-      (m.cross_products || []).some((c) => c.name === 'Кредитный лимит' && c.variant === 'ТР+')
-    ).length;
-
-    const dkBase = countMain(['ДК', 'ДК 14-17', 'ДК Only']);
-    const dkTrPlus = countMainTrPlus(['ДК', 'ДК 14-17', 'ДК Only']);
-
-    const kk1Base = countMain(['КК1']);
-    const kk1TrPlus = countMainTrPlus(['КК1']);
-    const kk12Base = countMain(['КК1', 'КК2']);
-    const ppiCnt = countService(['Финансовая защита КК1', 'Финансовая защита КК2']);
-
-    const vocBase = countMain([
-      'ДК',
-      'ДК 14-17',
-      'ДК Нерезидент',
-      'ДК Only',
-      'Х5',
-      'Х5 Нерезидент',
-      'КК1',
-      'КК2',
-      'СИМ',
-    ]);
-    const vocCnt = countService(['VOC проговорил', 'VOC 5 на встрече']);
-
-    return [
-      { title: 'Кредитный лимит', val: pct(klCnt, klBase), plan: 15, fact: klCnt, base: klBase },
-      { title: '% Транзакции КЛ', val: pct(klTrPlus, klCnt), plan: 75, fact: klTrPlus, base: klCnt },
-      {
-        title: 'БС (покупка акций от 1000р)',
-        val: pct(countService(['БС (покупка акций от 1000р)']), baseCards),
-        plan: 15,
-        fact: countService(['БС (покупка акций от 1000р)']),
-        base: baseCards,
-      },
-      {
-        title: 'Кросс СИМ',
-        val: pct(countCross(['Кросс СИМ']), baseCards),
-        plan: 5,
-        fact: countCross(['Кросс СИМ']),
-        base: baseCards,
-      },
-      {
-        title: '% Смарт к ДК',
-        val: pct(countService(['Смарт (30+30)']), countMain(['ДК'])),
-        plan: 78,
-        fact: countService(['Смарт (30+30)']),
-        base: countMain(['ДК']),
-      },
-      { title: '% Транзакция ДК', val: pct(dkTrPlus, dkBase), plan: 95, fact: dkTrPlus, base: dkBase },
-      { title: '% Транзакция КК1', val: pct(kk1TrPlus, kk1Base), plan: 95, fact: kk1TrPlus, base: kk1Base },
-      { title: '% PPI КК1/2', val: pct(ppiCnt, kk12Base), plan: 93, fact: ppiCnt, base: kk12Base },
-      { title: '% VOC', val: pct(vocCnt, vocBase), plan: 85, fact: vocCnt, base: vocBase },
-    ];
-  }, [meetings]);
+    return (activePlans || []).map((pl) => {
+      const { fact, base, pct } = evaluatePlanForMeetings(mList, pl);
+      return {
+        id: pl.id,
+        title: pl.title || pl.target_product,
+        type: pl.type || 'percent',
+        val: pl.type === 'count' ? fact : pct,
+        plan: Number(pl.target_value || 0),
+        fact,
+        base,
+      };
+    });
+  }, [meetings, activePlans]);
 
   const filteredMeetings = useMemo(() => {
     return meetings.filter((m) => {
@@ -251,62 +238,48 @@ export default function TeamReportView({ profiles, meetings, onBack }) {
         const gMeetings = filteredMeetings.filter((m) => g.userIds.has(m.user_id));
         const total_sum = gMeetings.reduce((a, m) => a + Number(m.total_amount || 0), 0);
         const meetings_cnt = gMeetings.length;
-        const bs_cnt = gMeetings.filter((m) =>
-          (m.services || []).some((s) => s.name.includes('БС'))
-        ).length;
-        const friend_cnt = gMeetings.filter((m) =>
-          m.main_product?.name?.includes('Приведи друга')
-        ).length;
-        const fz_kk2 = gMeetings.filter((m) =>
-          (m.services || []).some((s) => s.name.includes('Финансовая защита КК2'))
-        ).length;
-        const voc_5 = gMeetings.filter((m) =>
-          (m.services || []).some((s) => s.name.includes('VOC 5'))
-        ).length;
-        const voc_said = gMeetings.filter((m) =>
-          (m.services || []).some((s) => s.name.includes('VOC проговорил'))
-        ).length;
-        const smart_cnt = gMeetings.filter((m) =>
-          (m.services || []).some((s) => s.name.includes('Смарт'))
-        ).length;
-
-        const dkMeetings = gMeetings.filter((m) => m.main_product?.name?.includes('ДК'));
-        const dkWithCross = dkMeetings.filter(
-          (m) => (m.cross_products?.length || 0) > 0 || (m.services?.length || 0) > 0
-        );
-        const conv_dk =
-          dkMeetings.length > 0 ? Math.round((dkWithCross.length / dkMeetings.length) * 100) : 0;
-
-        const comboMeetings = gMeetings.filter((m) => m.combo_approved === true);
-        const klCount = gMeetings.filter((m) =>
-          (m.cross_products || []).some((c) => c.name === 'Кредитный лимит')
-        ).length;
-        const conv_kl =
-          comboMeetings.length > 0
-            ? Math.min(100, Math.round((klCount / comboMeetings.length) * 100))
-            : meetings_cnt > 0
-            ? Math.round((klCount / meetings_cnt) * 100)
-            : 0;
 
         const mpEligible = gMeetings.filter((m) => m.mp_installed !== null);
         const mpYes = mpEligible.filter((m) => m.mp_installed === true);
         const mp_conv =
           mpEligible.length > 0 ? Math.round((mpYes.length / mpEligible.length) * 100) : 0;
 
-        return {
+        const rowObj = {
           name: g.name,
           meetings_cnt,
           total_sum,
-          bs_cnt,
-          friend_cnt,
-          conv_dk,
-          conv_kl,
-          fz_kk2,
-          voc_5,
-          voc_said,
-          smart_cnt,
           mp_conv,
         };
+
+        for (const pl of activePlans || []) {
+          const { fact, pct } = evaluatePlanForMeetings(gMeetings, pl);
+          rowObj[`plan__${pl.id}`] = pl.type === 'count' ? fact : pct;
+        }
+
+        for (const prodName of dynamicProductNames) {
+          const lower = prodName.toLowerCase();
+          const cnt = gMeetings.filter((m) => {
+            if (m.main_product?.name && String(m.main_product.name).toLowerCase() === lower) {
+              return true;
+            }
+            if (
+              (m.cross_products || []).some(
+                (c) => c?.name && String(c.name).toLowerCase() === lower
+              )
+            ) {
+              return true;
+            }
+            if (
+              (m.services || []).some((s) => s?.name && String(s.name).toLowerCase() === lower)
+            ) {
+              return true;
+            }
+            return false;
+          }).length;
+          rowObj[`prod__${prodName}`] = cnt;
+        }
+
+        return rowObj;
       })
       .filter((r) => r.name.toLowerCase().includes(searchQuery.toLowerCase()))
       .sort((a, b) => {
@@ -322,6 +295,8 @@ export default function TeamReportView({ profiles, meetings, onBack }) {
     searchQuery,
     sortCol,
     sortAsc,
+    activePlans,
+    dynamicProductNames,
   ]);
 
   const totalsRow = useMemo(() => {
@@ -330,20 +305,30 @@ export default function TeamReportView({ profiles, meetings, onBack }) {
       tableRows.length > 0
         ? Math.round(tableRows.reduce((acc, r) => acc + (r[key] || 0), 0) / tableRows.length)
         : 0;
-    return {
+
+    const tot = {
       meetings_cnt: sum('meetings_cnt'),
       total_sum: sum('total_sum'),
-      bs_cnt: sum('bs_cnt'),
-      friend_cnt: sum('friend_cnt'),
-      conv_dk: avg('conv_dk'),
-      conv_kl: avg('conv_kl'),
-      fz_kk2: sum('fz_kk2'),
-      voc_5: sum('voc_5'),
-      voc_said: sum('voc_said'),
-      smart_cnt: sum('smart_cnt'),
       mp_conv: avg('mp_conv'),
     };
-  }, [tableRows]);
+
+    for (const pl of activePlans || []) {
+      const colId = `plan__${pl.id}`;
+      if (pl.type === 'count') {
+        tot[colId] = sum(colId);
+      } else {
+        const { pct } = evaluatePlanForMeetings(filteredMeetings, pl);
+        tot[colId] = pct;
+      }
+    }
+
+    for (const prodName of dynamicProductNames) {
+      const colId = `prod__${prodName}`;
+      tot[colId] = sum(colId);
+    }
+
+    return tot;
+  }, [tableRows, activePlans, dynamicProductNames, filteredMeetings]);
 
   const getCellHeatClass = (colId, val) => {
     const col = allColumns.find((c) => c.id === colId);
@@ -530,10 +515,12 @@ export default function TeamReportView({ profiles, meetings, onBack }) {
                       {k.title}
                     </div>
                     <div className="text-2xl font-extrabold text-gray-900 my-1">
-                      {k.val}%
+                      {k.val}{k.type === 'count' ? ' шт' : '%'}
                     </div>
                     <div className="text-[10px] text-gray-500">
-                      план {k.plan}% · {k.fact}/{k.base}
+                      {k.type === 'count'
+                        ? `план ${k.plan} шт · факт ${k.fact}`
+                        : `план ${k.plan}% · ${k.fact}/${k.base}`}
                     </div>
                   </div>
                 );
@@ -708,28 +695,72 @@ export default function TeamReportView({ profiles, meetings, onBack }) {
             </div>
 
             {showColPicker && (
-              <div className="bg-white rounded-2xl p-3.5 shadow-lg border border-gray-100 flex flex-wrap gap-2">
-                {allColumns.map((col) => {
-                  const checked = visibleCols.includes(col.id);
-                  return (
+              <div className="bg-white rounded-2xl p-4 shadow-lg border border-gray-100 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100">
+                  <span className="text-xs font-extrabold text-gray-800">
+                    Выберите отображаемые колонки ({visibleCols.length} из {allColumns.length})
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
                     <button
-                      key={col.id}
+                      type="button"
+                      onClick={() => setVisibleCols(allColumns.map((c) => c.id))}
+                      className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-bold hover:bg-indigo-100"
+                    >
+                      Выбрать все ({allColumns.length})
+                    </button>
+                    <button
+                      type="button"
                       onClick={() =>
-                        setVisibleCols((prev) =>
-                          checked ? prev.filter((x) => x !== col.id) : [...prev, col.id]
+                        setVisibleCols(
+                          allColumns
+                            .filter((c) => c.category === 'base' || c.category === 'kpi')
+                            .map((c) => c.id)
                         )
                       }
-                      className={`px-3 py-1 rounded-full text-xs font-semibold border ${
-                        checked
-                          ? 'bg-indigo-50 border-indigo-400 text-indigo-700'
-                          : 'bg-gray-50 border-gray-200 text-gray-500'
-                      }`}
+                      className="px-2.5 py-1 rounded-lg bg-gray-100 text-gray-700 text-[11px] font-bold hover:bg-gray-200"
                     >
-                      {checked ? '✓ ' : '+ '}
-                      {col.label}
+                      Только KPI и планы
                     </button>
-                  );
-                })}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setVisibleCols(
+                          allColumns
+                            .filter((c) => c.category !== 'kpi')
+                            .map((c) => c.id)
+                        )
+                      }
+                      className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-bold hover:bg-emerald-100"
+                    >
+                      Все продукты (шт.)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {allColumns.map((col) => {
+                    const checked = visibleCols.includes(col.id);
+                    return (
+                      <button
+                        key={col.id}
+                        type="button"
+                        onClick={() =>
+                          setVisibleCols((prev) =>
+                            checked ? prev.filter((x) => x !== col.id) : [...prev, col.id]
+                          )
+                        }
+                        className={`px-3 py-1 rounded-full text-xs font-semibold border transition ${
+                          checked
+                            ? 'bg-indigo-50 border-indigo-400 text-indigo-700'
+                            : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100'
+                        }`}
+                      >
+                        {checked ? '✓ ' : '+ '}
+                        {col.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>

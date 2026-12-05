@@ -1,14 +1,17 @@
 ﻿'use client';
 
 import { useState } from 'react';
-import { X, Plus, Trash2, Save, Shield, Package, Users, Calendar } from 'lucide-react';
+import { X, Plus, Trash2, Save, Shield, Package, Users, Calendar, Target } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { DEFAULT_GLOBAL_PLANS } from '@/lib/trackerConfig';
 
 export default function AdminModal({
   onClose,
   catalog,
   profiles,
   meetings,
+  globalPlans,
+  onSaveGlobalPlans,
   onRefreshAll,
 }) {
   const [tab, setTab] = useState('catalog');
@@ -18,6 +21,82 @@ export default function AdminModal({
   const [newItemName, setNewItemName] = useState('');
   const [newItemCat, setNewItemCat] = useState('main');
   const [newItemPrice, setNewItemPrice] = useState('270');
+
+  const [plansDraft, setPlansDraft] = useState(() =>
+    (globalPlans && globalPlans.length > 0 ? globalPlans : DEFAULT_GLOBAL_PLANS).map((p, idx) => ({
+      id: p.id || `plan_${Date.now()}_${idx}`,
+      title: p.title || p.target_product || 'Новый план',
+      target_product: p.target_product || '',
+      target_variant: p.target_variant || '',
+      type: p.type || 'percent',
+      target_value: Number(p.target_value ?? 15),
+      weight: Number(p.weight ?? 1),
+      base_products: Array.isArray(p.base_products) ? [...p.base_products] : [],
+    }))
+  );
+  const [savingPlans, setSavingPlans] = useState(false);
+
+  const allProductNames = Array.from(
+    new Set([
+      ...catalog.map((c) => c.name),
+      'ДК', 'ДК 14-17', 'ДК Нерезидент', 'ДК Only', 'Х5', 'Х5 Нерезидент',
+      'КК1', 'КК2', 'RE', 'Семейный', 'СИМ', 'Кредитный лимит', 'Кросс СИМ',
+      'БС (покупка акций от 1000р)', 'Смарт (30+30)', 'Финансовая защита', 'VOC',
+    ])
+  ).filter(Boolean);
+
+  const handlePlanFieldChange = (planId, field, value) => {
+    setPlansDraft((prev) =>
+      prev.map((p) => (p.id === planId ? { ...p, [field]: value } : p))
+    );
+  };
+
+  const handleToggleBaseProduct = (planId, prodName) => {
+    setPlansDraft((prev) =>
+      prev.map((p) => {
+        if (p.id !== planId) return p;
+        const exists = (p.base_products || []).includes(prodName);
+        const nextBase = exists
+          ? p.base_products.filter((b) => b !== prodName)
+          : [...(p.base_products || []), prodName];
+        return { ...p, base_products: nextBase };
+      })
+    );
+  };
+
+  const handleAddPlanRow = () => {
+    const firstProd = catalog[0]?.name || 'Кредитный лимит';
+    setPlansDraft((prev) => [
+      ...prev,
+      {
+        id: `plan_${Date.now()}`,
+        title: `План: ${firstProd}`,
+        target_product: firstProd,
+        target_variant: '',
+        type: 'percent',
+        target_value: 20,
+        weight: 1,
+        base_products: ['ДК', 'Х5'],
+      },
+    ]);
+  };
+
+  const handleDeletePlanRow = async (planId) => {
+    setPlansDraft((prev) => prev.filter((p) => p.id !== planId));
+    try {
+      await supabase.from('global_plans').delete().eq('id', planId);
+    } catch {}
+  };
+
+  const handleSaveAllPlans = async () => {
+    setSavingPlans(true);
+    try {
+      await onSaveGlobalPlans?.(plansDraft);
+      alert('Конструктор KPI и целевых планов сохранён!');
+    } finally {
+      setSavingPlans(false);
+    }
+  };
 
   const [draftCatalog, setDraftCatalog] = useState(() =>
     catalog.reduce((acc, item) => {
@@ -143,6 +222,16 @@ export default function AdminModal({
             }`}
           >
             <Package className="w-3.5 h-3.5" /> Продукты и цены
+          </button>
+          <button
+            onClick={() => setTab('plans')}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
+              tab === 'plans'
+                ? 'bg-indigo-600 text-white'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            <Target className="w-3.5 h-3.5" /> Конструктор KPI и % ({plansDraft.length})
           </button>
           <button
             onClick={() => setTab('users')}
@@ -309,6 +398,174 @@ export default function AdminModal({
                   })}
               </div>
             </>
+          )}
+
+          {tab === 'plans' && (
+            <div className="space-y-4">
+              <div className="bg-white p-4 rounded-2xl shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="font-bold text-sm text-gray-900">
+                    Конструктор показателей и процентов (KPI)
+                  </div>
+                  <div className="text-xs text-gray-500 mt-0.5">
+                    Настройте, какой целевой продукт считать, от каких базовых продуктов считать % и какой план выставить в дашборде и рейтинге
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleAddPlanRow}
+                    className="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold flex items-center gap-1.5 transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Добавить показатель
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveAllPlans}
+                    disabled={savingPlans}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    {savingPlans ? 'Сохранение...' : 'Сохранить все планы'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {plansDraft.map((pl) => (
+                  <div
+                    key={pl.id}
+                    className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 flex-1">
+                        <div className="sm:col-span-2">
+                          <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">
+                            Название показателя в дашборде
+                          </div>
+                          <input
+                            type="text"
+                            value={pl.title || ''}
+                            onChange={(e) => handlePlanFieldChange(pl.id, 'title', e.target.value)}
+                            placeholder="Напр.: % Смарт к ДК"
+                            className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-900"
+                          />
+                        </div>
+
+                        <div>
+                          <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">
+                            Целевой продукт (числитель)
+                          </div>
+                          <input
+                            type="text"
+                            list={`prod-list-${pl.id}`}
+                            value={pl.target_product || ''}
+                            onChange={(e) =>
+                              handlePlanFieldChange(pl.id, 'target_product', e.target.value)
+                            }
+                            placeholder="Продукт или услуга"
+                            className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800"
+                          />
+                          <datalist id={`prod-list-${pl.id}`}>
+                            {allProductNames.map((n) => (
+                              <option key={n} value={n} />
+                            ))}
+                          </datalist>
+                        </div>
+
+                        <div>
+                          <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">
+                            Вариант (необяз.)
+                          </div>
+                          <input
+                            type="text"
+                            value={pl.target_variant || ''}
+                            onChange={(e) =>
+                              handlePlanFieldChange(pl.id, 'target_variant', e.target.value)
+                            }
+                            placeholder="Все (или ТР+)"
+                            className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-700"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <div>
+                            <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">
+                              Тип
+                            </div>
+                            <select
+                              value={pl.type || 'percent'}
+                              onChange={(e) => handlePlanFieldChange(pl.id, 'type', e.target.value)}
+                              className="w-full bg-gray-50 border border-gray-200 rounded-xl px-2 py-2 text-xs font-bold text-indigo-700"
+                            >
+                              <option value="percent">% Конверсия</option>
+                              <option value="count">Шт. (кол-во)</option>
+                            </select>
+                          </div>
+                          <div>
+                            <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">
+                              План ({pl.type === 'count' ? 'шт' : '%'})
+                            </div>
+                            <input
+                              type="number"
+                              value={pl.target_value ?? 0}
+                              onChange={(e) =>
+                                handlePlanFieldChange(pl.id, 'target_value', Number(e.target.value))
+                              }
+                              className="w-full bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-2 text-xs font-extrabold text-gray-900"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePlanRow(pl.id)}
+                        className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 transition shrink-0 mt-4"
+                        title="Удалить показатель"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {pl.type !== 'count' && (
+                      <div className="pt-2 border-t border-gray-100 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-gray-600">
+                            От каких продуктов считать % (база расчёта / знаменатель):
+                          </span>
+                          <span className="text-[10px] text-gray-400">
+                            {pl.base_products?.length > 0
+                              ? `Выбрано: ${pl.base_products.length}`
+                              : 'Не выбрано — считается от ВСЕХ встреч'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {allProductNames.map((prodName) => {
+                            const active = (pl.base_products || []).includes(prodName);
+                            return (
+                              <button
+                                key={prodName}
+                                type="button"
+                                onClick={() => handleToggleBaseProduct(pl.id, prodName)}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                                  active
+                                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                    : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
+                                }`}
+                              >
+                                {active ? '✓ ' : '+ '}
+                                {prodName}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
 
           {tab === 'users' && (

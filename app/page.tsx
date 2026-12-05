@@ -102,8 +102,36 @@ export default function SalesTrackerApp() {
     if (postRes.data) setPosts(postRes.data);
     if (photoRes.data) setPhotoReports(photoRes.data || []);
     if (schedRes.data) setSchedules(schedRes.data || []);
-    if (plansRes.data) setGlobalPlans(plansRes.data || []);
+    if (plansRes.data && plansRes.data.length > 0) {
+      setGlobalPlans(plansRes.data);
+    } else {
+      try {
+        const cached = localStorage.getItem('st_custom_global_plans');
+        if (cached) setGlobalPlans(JSON.parse(cached));
+      } catch {}
+    }
     setLoading(false);
+  };
+
+  const handleSaveGlobalPlans = async (nextPlans: any[]) => {
+    setGlobalPlans(nextPlans);
+    try {
+      localStorage.setItem('st_custom_global_plans', JSON.stringify(nextPlans));
+    } catch {}
+    try {
+      await supabase.from('global_plans').upsert(
+        nextPlans.map((p) => ({
+          id: p.id,
+          title: p.title || p.target_product,
+          target_product: p.target_product,
+          target_variant: p.target_variant || '',
+          type: p.type || 'percent',
+          target_value: Number(p.target_value || 0),
+          weight: Number(p.weight || 1),
+          base_products: Array.isArray(p.base_products) ? p.base_products : [],
+        }))
+      );
+    } catch {}
   };
 
   useEffect(() => {
@@ -759,7 +787,13 @@ export default function SalesTrackerApp() {
 
         {activeTab === 'info' && showTeamReport && (
           <main className="p-4 md:py-6">
-            <TeamReportView profiles={profiles} meetings={meetings} onBack={() => setShowTeamReport(false)} />
+            <TeamReportView
+              profiles={profiles}
+              meetings={meetings}
+              catalog={catalog}
+              globalPlans={globalPlans.length > 0 ? globalPlans : DEFAULT_GLOBAL_PLANS}
+              onBack={() => setShowTeamReport(false)}
+            />
           </main>
         )}
 
@@ -790,6 +824,8 @@ export default function SalesTrackerApp() {
                 meetings={meetings}
                 catalog={catalog}
                 photoReports={photoReports}
+                globalPlans={globalPlans.length > 0 ? globalPlans : DEFAULT_GLOBAL_PLANS}
+                onSaveGlobalPlans={handleSaveGlobalPlans}
                 targetDateStr={targetDateStr}
                 onRefreshData={() => loadAllData(session.user.id)}
               />
@@ -991,15 +1027,12 @@ export default function SalesTrackerApp() {
               <button onClick={() => setShowDailyPlanModal(false)} className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500"><X className="w-4 h-4" /></button>
             </div>
             <div className="grid grid-cols-2 gap-2.5 text-xs">
-              {[
-                { label: 'Кредитный лимит', plan: '15%' }, { label: '% Транзакции КЛ', plan: '75%' },
-                { label: 'БС (от 1000р)', plan: '15%' }, { label: 'Кросс СИМ', plan: '5%' },
-                { label: '% Смарт к ДК', plan: '78%' }, { label: '% Транзакция ДК', plan: '95%' },
-                { label: '% PPI КК1/2', plan: '93%' }, { label: '% VOC', plan: '85%' },
-              ].map((item, i) => (
-                <div key={i} className="bg-gray-50 rounded-2xl p-3 flex items-center justify-between">
-                  <span className="font-semibold text-gray-700">{item.label}</span>
-                  <span className="font-extrabold text-indigo-600">{item.plan}</span>
+              {(globalPlans.length > 0 ? globalPlans : DEFAULT_GLOBAL_PLANS).map((item, i) => (
+                <div key={item.id || i} className="bg-gray-50 rounded-2xl p-3 flex items-center justify-between gap-2">
+                  <span className="font-semibold text-gray-700 truncate">{item.title || item.target_product}</span>
+                  <span className="font-extrabold text-indigo-600 shrink-0">
+                    {item.target_value}{item.type === 'count' ? ' шт' : '%'}
+                  </span>
                 </div>
               ))}
             </div>
@@ -1008,7 +1041,15 @@ export default function SalesTrackerApp() {
       )}
 
       {showAdmin && (
-        <AdminModal onClose={() => setShowAdmin(false)} catalog={catalog} profiles={profiles} meetings={meetings} onRefreshAll={() => loadAllData(session.user.id)} />
+        <AdminModal
+          onClose={() => setShowAdmin(false)}
+          catalog={catalog}
+          profiles={profiles}
+          meetings={meetings}
+          globalPlans={globalPlans.length > 0 ? globalPlans : DEFAULT_GLOBAL_PLANS}
+          onSaveGlobalPlans={handleSaveGlobalPlans}
+          onRefreshAll={() => loadAllData(session.user.id)}
+        />
       )}
     </div>
   );
