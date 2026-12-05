@@ -21,6 +21,57 @@ export default function AdminModal({
   const [newItemName, setNewItemName] = useState('');
   const [newItemCat, setNewItemCat] = useState('main');
   const [newItemPrice, setNewItemPrice] = useState('270');
+  const [newItemPriceMode, setNewItemPriceMode] = useState('two'); // 'one' | 'two' | 'custom'
+  const [newItemVariants, setNewItemVariants] = useState([
+    { label: 'БТР', price: '160' },
+    { label: 'ТР+', price: '310' },
+  ]);
+  const [newItemAllowedMain, setNewItemAllowedMain] = useState(['ALL']);
+  const [newItemShowCross, setNewItemShowCross] = useState(true);
+  const [newItemShowServices, setNewItemShowServices] = useState(true);
+  const [newItemShowMp, setNewItemShowMp] = useState(true);
+
+  const mainProductItems = catalog.filter((c) => c.category === 'main');
+  const mainProductNames = Array.from(
+    new Set([
+      ...mainProductItems.map((c) => c.name),
+      'ДК', 'ДК 14-17', 'ДК Нерезидент', 'ДК Only', 'Х5', 'Х5 Нерезидент',
+      'КК1', 'КК2', 'RE', 'Семейный', 'СИМ',
+    ])
+  ).filter(Boolean);
+
+  const applyNewPriceMode = (mode) => {
+    setNewItemPriceMode(mode);
+    if (mode === 'one') {
+      setNewItemVariants([{ label: 'Стандарт', price: newItemPrice || '270' }]);
+    } else if (mode === 'two') {
+      setNewItemVariants([
+        { label: 'БТР', price: '160' },
+        { label: 'ТР+', price: '310' },
+      ]);
+    }
+  };
+
+  const handleSelectCatTab = (catId) => {
+    setCatFilter(catId);
+    setNewItemCat(catId);
+    if (catId === 'main') {
+      applyNewPriceMode('two');
+    } else {
+      applyNewPriceMode('one');
+    }
+  };
+
+  const handleToggleNewAllowedMain = (mainName) => {
+    setNewItemAllowedMain((prev) => {
+      const withoutSpecial = prev.filter((x) => x !== 'ALL' && x !== 'NONE');
+      const exists = withoutSpecial.includes(mainName);
+      const next = exists
+        ? withoutSpecial.filter((x) => x !== mainName)
+        : [...withoutSpecial, mainName];
+      return next.length > 0 ? next : ['NONE'];
+    });
+  };
 
   const [plansDraft, setPlansDraft] = useState(() =>
     (globalPlans && globalPlans.length > 0 ? globalPlans : DEFAULT_GLOBAL_PLANS).map((p, idx) => ({
@@ -100,13 +151,27 @@ export default function AdminModal({
 
   const [draftCatalog, setDraftCatalog] = useState(() =>
     catalog.reduce((acc, item) => {
+      let initAllowed = Array.isArray(item.allowed_for_main) ? [...item.allowed_for_main] : [];
+      if (item.category !== 'main' && initAllowed.length === 0) {
+        const matchedNames = catalog
+          .filter(
+            (m) =>
+              m.category === 'main' &&
+              Array.isArray(m.allowed_ids) &&
+              ((item.external_id != null && m.allowed_ids.includes(item.external_id)) ||
+                m.allowed_ids.includes(item.id))
+          )
+          .map((m) => m.name);
+        initAllowed = matchedNames.length > 0 ? matchedNames : ['ALL'];
+      }
       acc[item.id] = {
         name: item.name,
         variants: JSON.parse(JSON.stringify(item.variants || [])),
         is_active: item.is_active,
-        show_cross: item.show_cross,
-        show_services: item.show_services,
-        show_mp: item.show_mp,
+        show_cross: item.show_cross ?? true,
+        show_services: item.show_services ?? true,
+        show_mp: item.show_mp ?? true,
+        allowed_for_main: initAllowed,
       };
       return acc;
     }, {})
@@ -128,6 +193,53 @@ export default function AdminModal({
     });
   };
 
+  const handleAddDraftVariant = (itemId) => {
+    setDraftCatalog((prev) => {
+      const copy = { ...prev };
+      const variants = [
+        ...(copy[itemId].variants || []),
+        { label: copy[itemId].variants?.length === 1 ? 'ТР+' : 'Вариант', price: 310 },
+      ];
+      copy[itemId] = { ...copy[itemId], variants };
+      return copy;
+    });
+  };
+
+  const handleRemoveDraftVariant = (itemId, idx) => {
+    setDraftCatalog((prev) => {
+      const copy = { ...prev };
+      const variants = (copy[itemId].variants || []).filter((_, i) => i !== idx);
+      if (variants.length === 0) return prev;
+      copy[itemId] = { ...copy[itemId], variants };
+      return copy;
+    });
+  };
+
+  const handleToggleDraftAllowedMain = (itemId, mainName) => {
+    setDraftCatalog((prev) => {
+      const cur = prev[itemId];
+      if (!cur) return prev;
+      const list = Array.isArray(cur.allowed_for_main) ? cur.allowed_for_main : [];
+      if (mainName === 'ALL') {
+        return {
+          ...prev,
+          [itemId]: { ...cur, allowed_for_main: list.includes('ALL') ? ['NONE'] : ['ALL'] },
+        };
+      }
+      const baseList = list.includes('ALL')
+        ? [...mainProductNames]
+        : list.filter((x) => x !== 'ALL' && x !== 'NONE');
+      const exists = baseList.includes(mainName);
+      const next = exists
+        ? baseList.filter((x) => x !== mainName)
+        : [...baseList, mainName];
+      return {
+        ...prev,
+        [itemId]: { ...cur, allowed_for_main: next.length > 0 ? next : ['NONE'] },
+      };
+    });
+  };
+
   const handleSaveCatalogItem = async (itemId) => {
     setSavingId(itemId);
     const data = draftCatalog[itemId];
@@ -140,6 +252,7 @@ export default function AdminModal({
         show_cross: data.show_cross,
         show_services: data.show_services,
         show_mp: data.show_mp,
+        allowed_for_main: data.allowed_for_main,
       })
       .eq('id', itemId);
     setSavingId(null);
@@ -149,16 +262,66 @@ export default function AdminModal({
   const handleAddCatalogItem = async (e) => {
     e.preventDefault();
     if (!newItemName.trim()) return;
-    await supabase.from('catalog_items').insert({
-      category: newItemCat,
-      name: newItemName.trim(),
-      variants: [{ label: 'Стандарт', price: Number(newItemPrice) || 0 }],
-      allowed_for_main: newItemCat === 'main' ? [] : ['ALL'],
-      focus_for_main: [],
-      sort_order: 99,
-    });
+    const defaultCrossAndServices = catalog
+      .filter((c) => c.category === 'cross' || c.category === 'service')
+      .map((c) => c.external_id ?? c.id)
+      .filter((v) => v != null);
+
+    const preparedVariants =
+      newItemCat === 'main'
+        ? newItemVariants.map((v) => ({
+            label: (v.label || 'Стандарт').trim(),
+            price: Number(v.price) || 0,
+          }))
+        : [{ label: 'Стандарт', price: Number(newItemPrice) || 0 }];
+
+    const { data: insertedRows } = await supabase
+      .from('catalog_items')
+      .insert({
+        category: newItemCat,
+        name: newItemName.trim(),
+        variants: preparedVariants,
+        is_active: true,
+        show_cross: newItemCat === 'main' ? newItemShowCross : false,
+        show_services: newItemCat === 'main' ? newItemShowServices : false,
+        show_mp: newItemCat === 'main' ? newItemShowMp : false,
+        allowed_ids: newItemCat === 'main' ? defaultCrossAndServices : [],
+        allowed_for_main:
+          newItemCat === 'main'
+            ? []
+            : newItemAllowedMain.length > 0
+            ? newItemAllowedMain
+            : ['ALL'],
+        focus_for_main: [],
+        sort_order: 99,
+      })
+      .select();
+
+    const createdItem = insertedRows?.[0];
+    if (createdItem) {
+      setDraftCatalog((prev) => ({
+        ...prev,
+        [createdItem.id]: {
+          name: createdItem.name,
+          variants: JSON.parse(JSON.stringify(createdItem.variants || [])),
+          is_active: createdItem.is_active ?? true,
+          show_cross: createdItem.show_cross ?? true,
+          show_services: createdItem.show_services ?? true,
+          show_mp: createdItem.show_mp ?? true,
+          allowed_for_main: Array.isArray(createdItem.allowed_for_main)
+            ? [...createdItem.allowed_for_main]
+            : ['ALL'],
+        },
+      }));
+    }
+
     setNewItemName('');
     setNewItemPrice('270');
+    if (newItemCat === 'main') {
+      applyNewPriceMode('two');
+    } else {
+      setNewItemAllowedMain(['ALL']);
+    }
     await onRefreshAll();
   };
 
@@ -529,15 +692,11 @@ export default function AdminModal({
                     </div>
 
                     {pl.type !== 'count' && (
+                      <>
                       <div className="pt-2 border-t border-gray-100 space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-[11px] font-bold text-gray-600">
-                            От каких продуктов считать % (база расчёта / знаменатель):
-                          </span>
-                          <span className="text-[10px] text-gray-400">
-                            {pl.base_products?.length > 0
-                              ? `Выбрано: ${pl.base_products.length}`
-                              : 'Не выбрано — считается от ВСЕХ встреч'}
+                            База для расчёта (в каких продуктах искать):
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -561,6 +720,36 @@ export default function AdminModal({
                           })}
                         </div>
                       </div>
+
+                      <div className="pt-2 border-t border-gray-100 space-y-2">
+                        <div className="text-[11px] font-bold text-gray-600">
+                          Привязка к основным продуктам (где показывать этот KPI):
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {['ALL', ...mainProductNames].map((mainName) => {
+                            const isAll = mainName === 'ALL';
+                            const active = isAll
+                              ? (pl.allowed_for_main || []).includes('ALL')
+                              : (pl.allowed_for_main || []).includes(mainName);
+                            return (
+                              <button
+                                key={mainName}
+                                type="button"
+                                onClick={() => handleToggleDraftAllowedMain(pl.id, mainName)}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                                  active
+                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                    : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
+                                }`}
+                              >
+                                {active ? '✓ ' : '+ '}
+                                {isAll ? 'Все продукты' : mainName}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      </>
                     )}
                   </div>
                 ))}
