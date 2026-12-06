@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { DEFAULT_GLOBAL_PLANS, evaluatePlanForMeetings } from '@/lib/trackerConfig';
 
-export default function TeamReportView({
+export default function TeamReportView({ profile, 
   profiles,
   meetings,
   catalog,

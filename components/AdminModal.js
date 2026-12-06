@@ -1103,3 +1103,37 @@ export default function AdminModal({
   );
 }
 
+
+          {tab === 'users' && (
+            <div className="space-y-3">
+              {profiles.map((emp) => (
+                <div key={emp.id} className="bg-white p-4 rounded-2xl shadow-sm flex flex-col gap-3">
+                  <div className="flex justify-between items-center">
+                    <div className="font-bold text-sm">{emp.full_name}</div>
+                    <select value={emp.role || 'agent'} onChange={(e) => handleUpdateUser(emp.id, { role: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1">
+                      <option value="admin">Админ</option>
+                      <option value="team_lead">РН</option>
+                      <option value="agent">Надомник</option>
+                      <option value="outsource">Аутсорс</option>
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select value={emp.company || ''} onChange={(e) => handleUpdateUser(emp.id, { company: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1">
+                      <option value="">Выберите компанию</option>
+                      {['Альфа Банк', 'Экскурс', 'Ефин', 'ВС-Экспресс', 'Файндер', 'Фабрика', 'Финагент', 'ФПС'].map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <select value={emp.rn_id || ''} onChange={(e) => handleUpdateUser(emp.id, { rn_id: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1">
+                      <option value="">РН не назначен</option>
+                      {profiles.filter(p => p.role === 'team_lead').map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+        </div>
+      </div>
+    </div>
+  );
+}
