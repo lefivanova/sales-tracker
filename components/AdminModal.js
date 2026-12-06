@@ -431,28 +431,175 @@ export default function AdminModal({
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                   <select
                     value={newItemCat}
-                    onChange={(e) => setNewItemCat(e.target.value)}
+                    onChange={(e) => {
+                      const nextCat = e.target.value;
+                      setNewItemCat(nextCat);
+                      if (nextCat === 'main') {
+                        applyNewPriceMode('two');
+                      } else {
+                        applyNewPriceMode('one');
+                      }
+                    }}
                     className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium"
                   >
                     <option value="main">Основной</option>
                     <option value="cross">Кросс-карта</option>
-                    <option value="service">Услуга</option></select><input type="number" placeholder="Цен" value={newItemPriceCount || 1} onChange={(e) => setNewItemPriceCount(Number(e.target.value))} className="w-16 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs" />
+                    <option value="service">Услуга</option>
                   </select>
                   <input
                     type="text"
-                    placeholder="Название"
+                    placeholder="Название продукта / услуги"
                     value={newItemName}
                     onChange={(e) => setNewItemName(e.target.value)}
-                    className="sm:col-span-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs"
+                    className={`${newItemCat === 'main' ? 'sm:col-span-3' : 'sm:col-span-2'} bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs`}
                   />
-                  <input
-                    type="number"
-                    placeholder="Цена ₽"
-                    value={newItemPrice}
-                    onChange={(e) => setNewItemPrice(e.target.value)}
-                    className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs"
-                  />
+                  {newItemCat !== 'main' && (
+                    <input
+                      type="number"
+                      placeholder="Цена ₽"
+                      value={newItemPrice}
+                      onChange={(e) => setNewItemPrice(e.target.value)}
+                      className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs"
+                    />
+                  )}
                 </div>
+
+                {newItemCat === 'main' && (
+                  <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-gray-700">
+                        Количество цен в продукте (например, как в КК1 или ДК):
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => applyNewPriceMode('one')}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
+                            newItemPriceMode === 'one' && newItemVariants.length === 1
+                              ? 'bg-indigo-600 text-white border-indigo-600'
+                              : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-100'
+                          }`}
+                        >
+                          1 цена (Стандарт)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => applyNewPriceMode('two')}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
+                            newItemPriceMode === 'two' && newItemVariants.length === 2
+                              ? 'bg-indigo-600 text-white border-indigo-600'
+                              : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-100'
+                          }`}
+                        >
+                          2 цены (ТР- / ТР+)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewItemPriceMode('custom');
+                            setNewItemVariants((prev) => [
+                              ...prev,
+                              { label: `Вариант ${prev.length + 1}`, price: '310' },
+                            ]);
+                          }}
+                          className="px-2.5 py-1 rounded-lg text-xs font-semibold border bg-white text-indigo-600 border-indigo-200 hover:bg-indigo-50 transition"
+                        >
+                          + Ещё цена
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {newItemVariants.map((v, idx) => (
+                        <div key={idx} className="flex items-center gap-1.5 bg-white p-1.5 rounded-lg border border-gray-200">
+                          <input
+                            type="text"
+                            placeholder="Вариант (ТР- / ТР+)"
+                            value={v.label}
+                            onChange={(e) =>
+                              setNewItemVariants((prev) =>
+                                prev.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item))
+                              )
+                            }
+                            className="flex-1 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 text-xs"
+                          />
+                          <input
+                            type="number"
+                            placeholder="Цена ₽"
+                            value={v.price}
+                            onChange={(e) =>
+                              setNewItemVariants((prev) =>
+                                prev.map((item, i) => (i === idx ? { ...item, price: e.target.value } : item))
+                              )
+                            }
+                            className="w-20 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 text-xs font-semibold text-right"
+                          />
+                          <span className="text-xs text-gray-400">₽</span>
+                          {newItemVariants.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewItemVariants((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="p-1 text-red-500 hover:bg-red-50 rounded"
+                              title="Удалить цену"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {(newItemCat === 'cross' || newItemCat === 'service') && (
+                  <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-2">
+                    <div className="text-xs font-semibold text-gray-700">
+                      К каким основным продуктам отображать для выбора новый продукт:
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {['ALL', ...mainProductNames].map((mainName) => {
+                        const isAll = mainName === 'ALL';
+                        const active = isAll
+                          ? newItemAllowedMain.includes('ALL')
+                          : newItemAllowedMain.includes('ALL') || newItemAllowedMain.includes(mainName);
+                        return (
+                          <button
+                            key={mainName}
+                            type="button"
+                            onClick={() => {
+                              if (isAll) {
+                                setNewItemAllowedMain((prev) =>
+                                  prev.includes('ALL') ? ['NONE'] : ['ALL']
+                                );
+                              } else {
+                                setNewItemAllowedMain((prev) => {
+                                  const base = prev.includes('ALL')
+                                    ? [...mainProductNames]
+                                    : prev.filter((x) => x !== 'ALL' && x !== 'NONE');
+                                  const exists = base.includes(mainName);
+                                  const next = exists
+                                    ? base.filter((x) => x !== mainName)
+                                    : [...base, mainName];
+                                  return next.length > 0 ? next : ['NONE'];
+                                });
+                              }
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
+                              active
+                                ? 'bg-indigo-600 text-white border-indigo-600'
+                                : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-100'
+                            }`}
+                          >
+                            {active ? '✓ ' : '+ '}
+                            {isAll ? 'Все основные продукты' : mainName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 <button
                   type="submit"
                   className="w-full bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
@@ -469,7 +616,8 @@ export default function AdminModal({
                 ].map((c) => (
                   <button
                     key={c.id}
-                    onClick={() => setCatFilter(c.id)}
+                    type="button"
+                    onClick={() => handleSelectCatTab(c.id)}
                     className={`flex-1 py-2 rounded-xl text-xs font-semibold transition ${
                       catFilter === c.id
                         ? 'bg-white text-indigo-600 shadow-sm'
@@ -543,31 +691,65 @@ export default function AdminModal({
                                   className="w-24 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1 text-xs font-semibold text-right"
                                 />
                                 <span className="text-xs text-gray-400">₽</span>
+                                {item.category === 'main' && draft.variants.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveDraftVariant(item.id, idx)}
+                                    className="p-1 text-red-500 hover:bg-red-50 rounded"
+                                    title="Удалить цену"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
                               </div>
                             ))}
+                            {item.category === 'main' && (
+                              <button
+                                type="button"
+                                onClick={() => handleAddDraftVariant(item.id)}
+                                className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1 pt-0.5"
+                              >
+                                <Plus className="w-3 h-3" /> Добавить ещё цену
+                              </button>
+                            )}
                           </div>
                         </div>
 
-                        
-                            {(item.category === 'cross' || item.category === 'service') && (
-                                <div className="mt-3 pt-3 border-t border-gray-100">
-                                    <div className="text-[10px] font-bold text-gray-400 uppercase mb-2">Отображать для продуктов:</div>
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {catalog.filter(p => p.category === 'main').map(p => (
-                                            <label key={p.id} className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-xs cursor-pointer transition ${draft.allowed_for_main?.includes(p.name) ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-gray-50 border-gray-100 text-gray-600'}`}>
-                                                <input type="checkbox" className="accent-indigo-600" checked={draft.allowed_for_main?.includes(p.name)} onChange={(e) => {
-                                                    const current = draft.allowed_for_main || [];
-                                                    const next = e.target.checked ? [...current, p.name] : current.filter(n => n !== p.name);
-                                                    setDraftCatalog(prev => ({ ...prev, [item.id]: { ...prev[item.id], allowed_for_main: next } }));
-                                                }} />
-                                                {p.name}
-                                            </label>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
+                        {(item.category === 'cross' || item.category === 'service') && (
+                          <div className="pt-2.5 border-t border-gray-100 space-y-1.5">
+                            <div className="text-[10px] font-bold text-gray-500 uppercase">
+                              К каким основным продуктам отображать для выбора:
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {['ALL', ...mainProductNames].map((mainName) => {
+                                const isAll = mainName === 'ALL';
+                                const list = Array.isArray(draft.allowed_for_main)
+                                  ? draft.allowed_for_main
+                                  : [];
+                                const active = isAll
+                                  ? list.includes('ALL')
+                                  : list.includes('ALL') || list.includes(mainName);
+                                return (
+                                  <button
+                                    key={mainName}
+                                    type="button"
+                                    onClick={() => handleToggleDraftAllowedMain(item.id, mainName)}
+                                    className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                                      active
+                                        ? 'bg-indigo-600 text-white border-indigo-600'
+                                        : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
+                                    }`}
+                                  >
+                                    {active ? '✓ ' : '+ '}
+                                    {isAll ? 'Все основные' : mainName}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
 
-<button
+                        <button
                           onClick={() => handleSaveCatalogItem(item.id)}
                           disabled={savingId === item.id}
                           className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition"
