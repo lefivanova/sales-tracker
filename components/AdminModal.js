@@ -436,7 +436,7 @@ export default function AdminModal({
                   >
                     <option value="main">Основной</option>
                     <option value="cross">Кросс-карта</option>
-                    <option value="service">Услуга</option>
+                    <option value="service">Услуга</option></select><input type="number" placeholder="Цен" value={newItemPriceCount || 1} onChange={(e) => setNewItemPriceCount(Number(e.target.value))} className="w-16 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs" />
                   </select>
                   <input
                     type="text"
@@ -548,7 +548,26 @@ export default function AdminModal({
                           </div>
                         </div>
 
-                        <button
+                        
+                            {(item.category === 'cross' || item.category === 'service') && (
+                                <div className="mt-3 pt-3 border-t border-gray-100">
+                                    <div className="text-[10px] font-bold text-gray-400 uppercase mb-2">Отображать для продуктов:</div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {catalog.filter(p => p.category === 'main').map(p => (
+                                            <label key={p.id} className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-xs cursor-pointer transition ${draft.allowed_for_main?.includes(p.name) ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-gray-50 border-gray-100 text-gray-600'}`}>
+                                                <input type="checkbox" className="accent-indigo-600" checked={draft.allowed_for_main?.includes(p.name)} onChange={(e) => {
+                                                    const current = draft.allowed_for_main || [];
+                                                    const next = e.target.checked ? [...current, p.name] : current.filter(n => n !== p.name);
+                                                    setDraftCatalog(prev => ({ ...prev, [item.id]: { ...prev[item.id], allowed_for_main: next } }));
+                                                }} />
+                                                {p.name}
+                                            </label>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+<button
                           onClick={() => handleSaveCatalogItem(item.id)}
                           disabled={savingId === item.id}
                           className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition"
