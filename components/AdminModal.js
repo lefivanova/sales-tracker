@@ -963,46 +963,53 @@ export default function AdminModal({
           
           {tab === 'users' && (
             <div className="space-y-4">
-              {profiles.sort((a, b) => (b.is_verified ? 1 : -1) - (a.is_verified ? 1 : -1)).map((u) => (
-                <div key={u.id} className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0 flex items-center gap-2">
-                       {u.is_verified && <CheckCircle className="w-4 h-4 text-emerald-500" />}
-                       <div className="font-bold text-sm text-gray-900 truncate">{u.full_name}</div>
+              {profiles.map((u) => {
+                const roleNorm = normalizeRole(u.role);
+                const isManagement = roleNorm === 'admin' || roleNorm === 'rn';
+                return (
+                  <div key={u.id} className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="font-bold text-sm text-gray-900 truncate">{u.full_name}</div>
+                      <div className="flex gap-1.5">
+                        <button 
+                          onClick={() => handleUpdateUser(u.id, { is_verified: true })}
+                          className={`text-[10px] font-bold px-2 py-1 rounded-full transition ${u.is_verified === true ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-600'}`}
+                        >
+                          Да
+                        </button>
+                        <button 
+                          onClick={() => handleUpdateUser(u.id, { is_verified: false })}
+                          className={`text-[10px] font-bold px-2 py-1 rounded-full transition ${u.is_verified === false ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-600'}`}
+                        >
+                          Нет
+                        </button>
+                      </div>
                     </div>
-                    <button 
-                      onClick={() => handleUpdateUser(u.id, { is_verified: !u.is_verified })}
-                      className={`text-[10px] font-bold px-2 py-1 rounded-full ${u.is_verified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}
-                    >
-                      {u.is_verified ? 'Верифицирован' : 'Верифицировать?'}
-                    </button>
-                  </div>
-                  
-                  <div className="grid grid-cols-2 gap-2">
                     
-                    <select value={normalizeRole(u.role)} onChange={(e) => handleUpdateUser(u.id, { role: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5 font-semibold">
-                      {Object.entries(ROLES).map(([key, val]) => <option key={key} value={key}>{val.label}</option>)}
-                    </select>
-
-                    
-                    <select 
-                      value={u.company || ''} 
-                      onChange={(e) => handleUpdateUser(u.id, { company: e.target.value })} 
-                      className={`text-xs border rounded-lg px-2 py-1.5 ${!u.company ? 'bg-red-50 border-red-300' : 'bg-gray-50'}`}
-                    >
-                      <option value="" disabled>-- Выберите компанию --</option>
-                      {COMPANIES.map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
-
-                    <select value={u.rn_id || ''} onChange={(e) => handleUpdateUser(u.id, { rn_id: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5 col-span-2">
-                      <option value="">РН не назначен</option>
-                      {profiles.filter(p => normalizeRole(p.role) === 'rn').map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
-                    </select>
+                    <div className="grid grid-cols-2 gap-2">
+                      <select value={roleNorm} onChange={(e) => handleUpdateUser(u.id, { role: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5 font-semibold">
+                        {Object.entries(ROLES).map(([key, val]) => <option key={key} value={key}>{val.label}</option>)}
+                      </select>
+                      
+                      {!isManagement && (
+                        <>
+                          <select value={u.company || ''} onChange={(e) => handleUpdateUser(u.id, { company: e.target.value })} className={`text-xs border rounded-lg px-2 py-1.5 ${!u.company ? 'bg-red-50 border-red-300' : 'bg-gray-50'}`}>
+                            <option value="" disabled>-- Компания --</option>
+                            {COMPANIES.map(c => <option key={c} value={c}>{c}</option>)}
+                          </select>
+                          <select value={u.rn_id || ''} onChange={(e) => handleUpdateUser(u.id, { rn_id: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5 col-span-2">
+                            <option value="">РН не назначен</option>
+                            {profiles.filter(p => normalizeRole(p.role) === 'rn').map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+                          </select>
+                        </>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
+
 
         </div>
       </div>
