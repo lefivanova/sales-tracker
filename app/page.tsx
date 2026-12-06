@@ -788,6 +788,7 @@ export default function SalesTrackerApp() {
         {activeTab === 'info' && showTeamReport && (
           <main className="p-4 md:py-6">
             <TeamReportView
+              profile={profile}
               profiles={profiles}
               meetings={meetings}
               catalog={catalog}
