@@ -1,12 +1,13 @@
 ﻿'use client';
 
 import { useState } from 'react';
-import { X, Plus, Trash2, Save, Shield, Package, Users, Calendar, Target } from 'lucide-react';
+import { X, Plus, Trash2, Save, Shield, Package, Users, Calendar, Target, CheckCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { DEFAULT_GLOBAL_PLANS } from '@/lib/trackerConfig';
+import { DEFAULT_GLOBAL_PLANS, ROLES, COMPANIES, getRoleLabel, normalizeRole } from '@/lib/trackerConfig';
 
 export default function AdminModal({
   onClose,
+  profile,
   catalog,
   profiles,
   meetings,
@@ -14,7 +15,8 @@ export default function AdminModal({
   onSaveGlobalPlans,
   onRefreshAll,
 }) {
-  const [tab, setTab] = useState('catalog');
+  const isAdmin = normalizeRole(profile?.role) === 'admin';
+  const [tab, setTab] = useState(isAdmin ? 'catalog' : 'users');
   const [catFilter, setCatFilter] = useState('main');
   const [savingId, setSavingId] = useState(null);
 
@@ -958,109 +960,42 @@ export default function AdminModal({
             </div>
           )}
 
+          
           {tab === 'users' && (
             <div className="space-y-4">
-              <form
-                onSubmit={handlePublishPost}
-                className="bg-white p-4 rounded-2xl shadow-sm space-y-2.5"
-              >
-                <div className="text-xs font-bold text-gray-700 uppercase">
-                  Опубликовать пост в «Канал команды»
-                </div>
-                <input
-                  type="text"
-                  placeholder="Заголовок объявления"
-                  value={postTitle}
-                  onChange={(e) => setPostTitle(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs"
-                />
-                <textarea
-                  rows={2}
-                  placeholder="Текст поста или итоги дня..."
-                  value={postBody}
-                  onChange={(e) => setPostBody(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs"
-                />
-                <button
-                  type="submit"
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl py-2.5 text-xs font-semibold transition"
-                >
-                  Опубликовать в Инфо
-                </button>
-              </form>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {profiles.map((u) => (
-                  <div
-                    key={u.id}
-                    className="bg-white p-4 rounded-2xl shadow-sm space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-bold text-sm text-gray-900 truncate">
-                          {u.full_name}
-                        </div>
-                        <div className="text-xs text-gray-500 truncate">{u.email}</div>
-                      </div>
-                      <select
-                        value={u.role === 'employee' ? 'agent' : u.role === 'teamlead' ? 'team_lead' : (u.role || 'agent')}
-                        onChange={(e) =>
-                          handleUpdateUser(u.id, {
-                            role: e.target.value,
-                            position_title:
-                              e.target.value === 'admin'
-                                ? 'Администратор'
-                                : e.target.value === 'team_lead'
-                                ? 'Тимлид'
-                                : e.target.value === 'srkp'
-                                ? 'СРКП'
-                                : e.target.value === 'outsource'
-                                ? 'Аутсорс'
-                                : 'Специалист',
-                          })
-                        }
-                        className="bg-indigo-50 text-indigo-700 font-semibold text-xs rounded-xl px-2.5 py-1.5 shrink-0"
-                      >
-                        <option value="agent">Сотрудник</option>
-                        <option value="outsource">Аутсорс</option>
-                        <option value="team_lead">Тимлид</option>
-                        <option value="srkp">СРКП</option>
-                        <option value="admin">Админ</option>
-                      </select>
+              {profiles.sort((a, b) => (b.is_verified ? 1 : -1) - (a.is_verified ? 1 : -1)).map((u) => (
+                <div key={u.id} className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex items-center gap-2">
+                       {u.is_verified && <CheckCircle className="w-4 h-4 text-emerald-500" />}
+                       <div className="font-bold text-sm text-gray-900 truncate">{u.full_name}</div>
                     </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        defaultValue={u.lc_name}
-                        onBlur={(e) =>
-                          handleUpdateUser(u.id, { lc_name: e.target.value })
-                        }
-                        placeholder="Локация ЛЦ"
-                        className="bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs"
-                      />
-                      <input
-                        type="text"
-                        defaultValue={u.position_title}
-                        onBlur={(e) =>
-                          handleUpdateUser(u.id, { position_title: e.target.value })
-                        }
-                        placeholder="Должность"
-                        className="bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs"
-                      />
-                      <input
-                        type="text"
-                        defaultValue={u.teamlead_name || ''}
-                        onBlur={(e) => handleUpdateUser(u.id, { teamlead_name: e.target.value })}
-                        placeholder="Тимлид (например, Бегишев Г.)"
-                        className="col-span-2 bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs"
-                      />
-                    </div>
+                    <button 
+                      onClick={() => handleUpdateUser(u.id, { is_verified: !u.is_verified })}
+                      className={`text-[10px] font-bold px-2 py-1 rounded-full ${u.is_verified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}
+                    >
+                      {u.is_verified ? 'Верифицирован' : 'Верифицировать?'}
+                    </button>
                   </div>
-                ))}
-              </div>
+                  
+                  <div className="grid grid-cols-2 gap-2">
+                    <select value={normalizeRole(u.role)} onChange={(e) => handleUpdateUser(u.id, { role: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5 font-semibold">
+                      {Object.keys(ROLES).map(k => <option key={k} value={k}>{ROLES[k].label}</option>)}
+                    </select>
+                    <select value={u.company || ''} onChange={(e) => handleUpdateUser(u.id, { company: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5">
+                      <option value="">Без компании</option>
+                      {COMPANIES.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <select value={u.rn_id || ''} onChange={(e) => handleUpdateUser(u.id, { rn_id: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5 col-span-2">
+                      <option value="">РН не назначен</option>
+                      {profiles.filter(p => normalizeRole(p.role) === 'rn').map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+                    </select>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
+
 
           {tab === 'meetings' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1104,33 +1039,47 @@ export default function AdminModal({
 }
 
 
+          
           {tab === 'users' && (
-            <div className="space-y-3">
-              {profiles.map((emp) => (
-                <div key={emp.id} className="bg-white p-4 rounded-2xl shadow-sm flex flex-col gap-3">
-                  <div className="flex justify-between items-center">
-                    <div className="font-bold text-sm">{emp.full_name}</div>
-                    <select value={emp.role || 'agent'} onChange={(e) => handleUpdateUser(emp.id, { role: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1">
-                      <option value="admin">Админ</option>
-                      <option value="team_lead">РН</option>
-                      <option value="agent">Надомник</option>
-                      <option value="outsource">Аутсорс</option>
-                    </select>
+            <div className="space-y-4">
+              {profiles.sort((a, b) => (b.is_verified ? 1 : -1) - (a.is_verified ? 1 : -1)).map((u) => (
+                <div key={u.id} className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex items-center gap-2">
+                       {u.is_verified && <CheckCircle className="w-4 h-4 text-emerald-500" />}
+                       <div className="font-bold text-sm text-gray-900 truncate">{u.full_name}</div>
+                    </div>
+                    <button 
+                      onClick={() => handleUpdateUser(u.id, { is_verified: !u.is_verified })}
+                      className={`text-[10px] font-bold px-2 py-1 rounded-full ${u.is_verified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}
+                    >
+                      {u.is_verified ? 'Верифицирован' : 'Верифицировать?'}
+                    </button>
                   </div>
+                  
                   <div className="grid grid-cols-2 gap-2">
-                    <select value={emp.company || ''} onChange={(e) => handleUpdateUser(emp.id, { company: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1">
-                      <option value="">Выберите компанию</option>
-                      {['Альфа Банк', 'Экскурс', 'Ефин', 'ВС-Экспресс', 'Файндер', 'Фабрика', 'Финагент', 'ФПС'].map(c => <option key={c} value={c}>{c}</option>)}
+                    <select value={normalizeRole(u.role)} onChange={(e) => handleUpdateUser(u.id, { role: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5 font-semibold">
+                      {Object.keys(ROLES).map(k => <option key={k} value={k}>{ROLES[k].label}</option>)}
                     </select>
-                    <select value={emp.rn_id || ''} onChange={(e) => handleUpdateUser(emp.id, { rn_id: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1">
+                    <select value={u.company || ''} onChange={(e) => handleUpdateUser(u.id, { company: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5">
+                      <option value="">Без компании</option>
+                      {COMPANIES.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <select value={u.rn_id || ''} onChange={(e) => handleUpdateUser(u.id, { rn_id: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5 col-span-2">
                       <option value="">РН не назначен</option>
-                      {profiles.filter(p => p.role === 'team_lead').map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+                      {profiles.filter(p => normalizeRole(p.role) === 'rn').map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
                     </select>
                   </div>
                 </div>
               ))}
             </div>
           )}
+
+
+        </div>
+      </div>
+    </div>
+  );
 
         </div>
       </div>

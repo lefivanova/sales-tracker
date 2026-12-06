@@ -1043,6 +1043,7 @@ export default function SalesTrackerApp() {
       {showAdmin && (
         <AdminModal
           onClose={() => setShowAdmin(false)}
+          profile={profile}
           catalog={catalog}
           profiles={profiles}
           meetings={meetings}
