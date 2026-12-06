@@ -979,13 +979,21 @@ export default function AdminModal({
                   </div>
                   
                   <div className="grid grid-cols-2 gap-2">
+                    
                     <select value={normalizeRole(u.role)} onChange={(e) => handleUpdateUser(u.id, { role: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5 font-semibold">
-                      {Object.keys(ROLES).map(k => <option key={k} value={k}>{ROLES[k].label}</option>)}
+                      {Object.entries(ROLES).map(([key, val]) => <option key={key} value={key}>{val.label}</option>)}
                     </select>
-                    <select value={u.company || ''} onChange={(e) => handleUpdateUser(u.id, { company: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5">
-                      <option value="">Без компании</option>
+
+                    
+                    <select 
+                      value={u.company || ''} 
+                      onChange={(e) => handleUpdateUser(u.id, { company: e.target.value })} 
+                      className={`text-xs border rounded-lg px-2 py-1.5 ${!u.company ? 'bg-red-50 border-red-300' : 'bg-gray-50'}`}
+                    >
+                      <option value="" disabled>-- Выберите компанию --</option>
                       {COMPANIES.map(c => <option key={c} value={c}>{c}</option>)}
                     </select>
+
                     <select value={u.rn_id || ''} onChange={(e) => handleUpdateUser(u.id, { rn_id: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5 col-span-2">
                       <option value="">РН не назначен</option>
                       {profiles.filter(p => normalizeRole(p.role) === 'rn').map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
