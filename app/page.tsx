@@ -18,26 +18,59 @@ import { ProfileAndEarningsTab } from '@/components/ProfileAndEarningsTab';
 import { ManagementAdminPanel } from '@/components/ManagementAdminPanel';
 
 export default function SalesTrackerApp() {
-  const [darkTheme, setDarkTheme] = useState(() => {
+  const [darkTheme, setDarkTheme] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       try {
-        return localStorage.getItem('tracker_theme') === 'dark';
+        const stored =
+          localStorage.getItem('tracker_theme') ||
+          localStorage.getItem('st_theme') ||
+          document.documentElement.dataset.theme;
+        return stored === 'dark' || document.documentElement.classList.contains('dark');
       } catch {
         return false;
       }
     }
     return false;
   });
-  const toggleTheme = () => { setDarkTheme((prev) => { const next = !prev; try { localStorage.setItem('tracker_theme', next ? 'dark' : 'light'); } catch {} return next; }); };
-  useEffect(() => {
+
+  const applyThemeToDom = (isDark: boolean) => {
     try {
-      const mode = darkTheme ? 'dark' : 'light';
+      const mode = isDark ? 'dark' : 'light';
       document.documentElement.dataset.theme = mode;
-      document.documentElement.classList.toggle('dark', darkTheme);
+      document.documentElement.classList.toggle('dark', isDark);
+      document.documentElement.style.colorScheme = mode;
       localStorage.setItem('tracker_theme', mode);
       localStorage.setItem('st_theme', mode);
     } catch {}
-  }, [darkTheme]);
+  };
+
+  const toggleTheme = () => {
+    setDarkTheme((prev) => {
+      const next = !prev;
+      applyThemeToDom(next);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const syncFromStorage = () => {
+      try {
+        const stored =
+          localStorage.getItem('tracker_theme') ||
+          localStorage.getItem('st_theme') ||
+          document.documentElement.dataset.theme;
+        const isDark = stored === 'dark' || document.documentElement.classList.contains('dark');
+        applyThemeToDom(isDark);
+        setDarkTheme(isDark);
+      } catch {}
+    };
+    const timer = window.setTimeout(syncFromStorage, 0);
+    window.addEventListener('storage', syncFromStorage);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('storage', syncFromStorage);
+    };
+  }, []);
 
   const [session, setSession] = useState<any>(null);
   const [authMode, setAuthMode] = useState('login');
