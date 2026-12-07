@@ -1,9 +1,9 @@
 ﻿'use client';
 
-import { useState } from 'react';
-import { X, Plus, Trash2, Save, Shield, Package, Users, Calendar, Target, CheckCircle } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { X, Plus, Trash2, Save, Shield, Package, Users, Calendar, Target } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { DEFAULT_GLOBAL_PLANS, ROLES, COMPANIES, getRoleLabel, normalizeRole } from '@/lib/trackerConfig';
+import { DEFAULT_GLOBAL_PLANS, ROLES, COMPANIES, normalizeRole } from '@/lib/trackerConfig';
 
 export default function AdminModal({
   onClose,
@@ -19,6 +19,12 @@ export default function AdminModal({
   const [tab, setTab] = useState(isAdmin ? 'catalog' : 'users');
   const [catFilter, setCatFilter] = useState('main');
   const [savingId, setSavingId] = useState(null);
+  const [userOverrides, setUserOverrides] = useState({});
+
+  const localProfiles = useMemo(
+    () => (profiles || []).map((u) => (userOverrides[u.id] ? { ...u, ...userOverrides[u.id] } : u)),
+    [profiles, userOverrides]
+  );
 
   const [newItemName, setNewItemName] = useState('');
   const [newItemCat, setNewItemCat] = useState('main');
@@ -29,9 +35,6 @@ export default function AdminModal({
     { label: 'ТР+', price: '310' },
   ]);
   const [newItemAllowedMain, setNewItemAllowedMain] = useState(['ALL']);
-  const [newItemShowCross, setNewItemShowCross] = useState(true);
-  const [newItemShowServices, setNewItemShowServices] = useState(true);
-  const [newItemShowMp, setNewItemShowMp] = useState(true);
 
   const mainProductItems = catalog.filter((c) => c.category === 'main');
   const mainProductNames = Array.from(
@@ -62,17 +65,6 @@ export default function AdminModal({
     } else {
       applyNewPriceMode('one');
     }
-  };
-
-  const handleToggleNewAllowedMain = (mainName) => {
-    setNewItemAllowedMain((prev) => {
-      const withoutSpecial = prev.filter((x) => x !== 'ALL' && x !== 'NONE');
-      const exists = withoutSpecial.includes(mainName);
-      const next = exists
-        ? withoutSpecial.filter((x) => x !== mainName)
-        : [...withoutSpecial, mainName];
-      return next.length > 0 ? next : ['NONE'];
-    });
   };
 
   const [plansDraft, setPlansDraft] = useState(() =>
@@ -179,9 +171,6 @@ export default function AdminModal({
     }, {})
   );
 
-  const [postTitle, setPostTitle] = useState('');
-  const [postBody, setPostBody] = useState('');
-
   const handleVariantChange = (itemId, idx, field, value) => {
     setDraftCatalog((prev) => {
       const copy = { ...prev };
@@ -284,9 +273,9 @@ export default function AdminModal({
         name: newItemName.trim(),
         variants: preparedVariants,
         is_active: true,
-        show_cross: newItemCat === 'main' ? newItemShowCross : false,
-        show_services: newItemCat === 'main' ? newItemShowServices : false,
-        show_mp: newItemCat === 'main' ? newItemShowMp : false,
+        show_cross: newItemCat === 'main',
+        show_services: newItemCat === 'main',
+        show_mp: newItemCat === 'main',
         allowed_ids: newItemCat === 'main' ? defaultCrossAndServices : [],
         allowed_for_main:
           newItemCat === 'main'
@@ -329,7 +318,29 @@ export default function AdminModal({
 
   const handleUpdateUser = async (userId, updates) => {
     setSavingId(userId);
-    await supabase.from('profiles').update(updates).eq('id', userId);
+    setUserOverrides((prev) => ({
+      ...prev,
+      [userId]: { ...(prev[userId] || {}), ...updates },
+    }));
+    try {
+      const cachedRaw = localStorage.getItem('st_profile_overrides');
+      const cached = cachedRaw ? JSON.parse(cachedRaw) : {};
+      cached[userId] = { ...(cached[userId] || {}), ...updates };
+      localStorage.setItem('st_profile_overrides', JSON.stringify(cached));
+    } catch {}
+    const { error } = await supabase.from('profiles').update(updates).eq('id', userId);
+    if (error) {
+      const safePatch = {};
+      if ('role' in updates) safePatch.role = updates.role;
+      if ('position_title' in updates) safePatch.position_title = updates.position_title;
+      if ('lc_name' in updates) safePatch.lc_name = updates.lc_name;
+      if ('teamlead_name' in updates) safePatch.teamlead_name = updates.teamlead_name;
+      if ('disabled' in updates) safePatch.disabled = updates.disabled;
+      if ('is_verified' in updates) safePatch.disabled = updates.is_verified === false;
+      if (Object.keys(safePatch).length > 0) {
+        await supabase.from('profiles').update(safePatch).eq('id', userId);
+      }
+    }
     setSavingId(null);
     await onRefreshAll();
   };
@@ -337,20 +348,6 @@ export default function AdminModal({
   const handleDeleteMeeting = async (meetingId) => {
     if (!confirm('Удалить эту встречу?')) return;
     await supabase.from('meetings').delete().eq('id', meetingId);
-    await onRefreshAll();
-  };
-
-  const handlePublishPost = async (e) => {
-    e.preventDefault();
-    if (!postTitle.trim() || !postBody.trim()) return;
-    await supabase.from('posts').insert({
-      channel: 'Канал команды',
-      title: postTitle.trim(),
-      body: postBody.trim(),
-    });
-    setPostTitle('');
-    setPostBody('');
-    alert('Пост опубликован в канале команды!');
     await onRefreshAll();
   };
 
@@ -378,27 +375,34 @@ export default function AdminModal({
         </div>
 
         <div className="bg-white px-4 py-2.5 border-b border-gray-100 flex gap-2 overflow-x-auto">
+          {isAdmin && (
+            <>
+              <button
+                type="button"
+                onClick={() => setTab('catalog')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
+                  tab === 'catalog'
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
+              >
+                <Package className="w-3.5 h-3.5" /> Продукты и цены
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('plans')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
+                  tab === 'plans'
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
+              >
+                <Target className="w-3.5 h-3.5" /> Конструктор KPI и % ({plansDraft.length})
+              </button>
+            </>
+          )}
           <button
-            onClick={() => setTab('catalog')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
-              tab === 'catalog'
-                ? 'bg-indigo-600 text-white'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-            }`}
-          >
-            <Package className="w-3.5 h-3.5" /> Продукты и цены
-          </button>
-          <button
-            onClick={() => setTab('plans')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
-              tab === 'plans'
-                ? 'bg-indigo-600 text-white'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-            }`}
-          >
-            <Target className="w-3.5 h-3.5" /> Конструктор KPI и % ({plansDraft.length})
-          </button>
-          <button
+            type="button"
             onClick={() => setTab('users')}
             className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
               tab === 'users'
@@ -406,9 +410,10 @@ export default function AdminModal({
                 : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             }`}
           >
-            <Users className="w-3.5 h-3.5" /> Сотрудники ({profiles.length})
+            <Users className="w-3.5 h-3.5" /> Сотрудники ({localProfiles.length})
           </button>
           <button
+            type="button"
             onClick={() => setTab('meetings')}
             className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
               tab === 'meetings'
@@ -963,47 +968,180 @@ export default function AdminModal({
           
           {tab === 'users' && (
             <div className="space-y-4">
-              {profiles.map((u) => {
+              {localProfiles.map((u) => {
                 const roleNorm = normalizeRole(u.role);
                 const isManagement = roleNorm === 'admin' || roleNorm === 'rn';
+                const verifiedVal =
+                  typeof u.is_verified === 'boolean'
+                    ? u.is_verified
+                    : u.disabled === true
+                    ? false
+                    : true;
                 return (
-                  <div key={u.id} className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="font-bold text-sm text-gray-900 truncate">{u.full_name}</div>
-                      <div className="flex gap-1.5">
-                        <button 
-                          onClick={() => handleUpdateUser(u.id, { is_verified: true })}
-                          className={`text-[10px] font-bold px-2 py-1 rounded-full transition ${u.is_verified === true ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-600'}`}
+                  <div
+                    key={u.id}
+                    className={`bg-white p-4 rounded-2xl shadow-sm border space-y-3 ${
+                      verifiedVal === false ? 'border-red-200 bg-red-50/20' : 'border-gray-100'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-gray-900 truncate">{u.full_name}</div>
+                        <div className="text-[11px] font-semibold mt-0.5">
+                          {verifiedVal ? (
+                            <span className="text-emerald-600">✓ Доступ к сайту открыт</span>
+                          ) : (
+                            <span className="text-red-600">✕ Доступ к сайту ограничен</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-bold text-gray-500 mr-1">Верификация:</span>
+                        <button
+                          type="button"
+                          disabled={savingId === u.id}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleUpdateUser(u.id, { is_verified: true, disabled: false });
+                          }}
+                          className={`text-xs font-bold px-3 py-1 rounded-full transition ${
+                            verifiedVal === true
+                              ? 'bg-emerald-600 text-white shadow-xs'
+                              : 'bg-gray-100 text-gray-600 hover:bg-emerald-50 hover:text-emerald-700'
+                          }`}
                         >
                           Да
                         </button>
-                        <button 
-                          onClick={() => handleUpdateUser(u.id, { is_verified: false })}
-                          className={`text-[10px] font-bold px-2 py-1 rounded-full transition ${u.is_verified === false ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-600'}`}
+                        <button
+                          type="button"
+                          disabled={savingId === u.id}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleUpdateUser(u.id, { is_verified: false, disabled: true });
+                          }}
+                          className={`text-xs font-bold px-3 py-1 rounded-full transition ${
+                            verifiedVal === false
+                              ? 'bg-red-600 text-white shadow-xs'
+                              : 'bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-700'
+                          }`}
                         >
                           Нет
                         </button>
                       </div>
                     </div>
-                    
-                    <div className="grid grid-cols-2 gap-2">
-                      <select value={roleNorm} onChange={(e) => handleUpdateUser(u.id, { role: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5 font-semibold">
-                        {Object.entries(ROLES).map(([key, val]) => <option key={key} value={key}>{val.label}</option>)}
-                      </select>
-                      
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">Роль</div>
+                        <select
+                          value={roleNorm}
+                          onChange={(e) => {
+                            const nextRole = e.target.value;
+                            if (!isAdmin && (nextRole === 'admin' || nextRole === 'rn')) return;
+                            handleUpdateUser(u.id, { role: nextRole });
+                          }}
+                          className="w-full text-xs bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-2 font-semibold"
+                        >
+                          {Object.entries(ROLES)
+                            .filter(([key]) => isAdmin || key === 'nadomnik' || key === 'outsource' || key === roleNorm)
+                            .map(([key, val]) => (
+                              <option key={key} value={key}>
+                                {val.label}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+
                       {!isManagement && (
                         <>
-                          <select value={u.company || ''} onChange={(e) => handleUpdateUser(u.id, { company: e.target.value })} className={`text-xs border rounded-lg px-2 py-1.5 ${!u.company ? 'bg-red-50 border-red-300' : 'bg-gray-50'}`}>
-                            <option value="" disabled>-- Компания --</option>
-                            {COMPANIES.map(c => <option key={c} value={c}>{c}</option>)}
-                          </select>
-                          <select value={u.rn_id || ''} onChange={(e) => handleUpdateUser(u.id, { rn_id: e.target.value })} className="text-xs bg-gray-50 border rounded-lg px-2 py-1.5 col-span-2">
-                            <option value="">РН не назначен</option>
-                            {profiles.filter(p => normalizeRole(p.role) === 'rn').map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
-                          </select>
+                          <div>
+                            <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">Компания (обязательно)</div>
+                            <select
+                              value={u.company || ''}
+                              onChange={(e) => handleUpdateUser(u.id, { company: e.target.value })}
+                              className={`w-full text-xs border rounded-xl px-2.5 py-2 font-semibold ${
+                                !u.company
+                                  ? 'bg-red-50 border-red-300 text-red-700'
+                                  : 'bg-gray-50 border-gray-200 text-gray-800'
+                              }`}
+                            >
+                              <option value="" disabled>
+                                -- Выберите компанию --
+                              </option>
+                              {COMPANIES.map((c) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="sm:col-span-2">
+                            <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">Руководитель направления (РН)</div>
+                            <select
+                              value={u.rn_id || ''}
+                              onChange={(e) => {
+                                const rnId = e.target.value;
+                                const rnUser = localProfiles.find((p) => p.id === rnId);
+                                handleUpdateUser(u.id, {
+                                  rn_id: rnId || null,
+                                  teamlead_name: rnUser ? rnUser.full_name : '',
+                                });
+                              }}
+                              className="w-full text-xs bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-2 font-semibold"
+                            >
+                              <option value="">-- Выберите РН --</option>
+                              {localProfiles
+                                .filter((p) => normalizeRole(p.role) === 'rn')
+                                .map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.full_name}
+                                  </option>
+                                ))}
+                            </select>
+                          </div>
                         </>
                       )}
                     </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {tab === 'meetings' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {meetings.map((m) => {
+                const author = localProfiles.find((p) => p.id === m.user_id);
+                return (
+                  <div
+                    key={m.id}
+                    className="bg-white p-3.5 rounded-2xl shadow-sm flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs text-gray-500">
+                        {author?.full_name || 'Сотрудник'} · {m.meeting_date}
+                      </div>
+                      <div className="font-bold text-sm text-gray-900 truncate">
+                        {m.main_product?.name} ({m.main_product?.variant}) —{' '}
+                        <span className="text-emerald-600">{m.total_amount} ₽</span>
+                      </div>
+                      {m.cross_products?.length > 0 && (
+                        <div className="text-xs text-gray-500 truncate">
+                          Кросс: {m.cross_products.map((c) => c.name).join(', ')}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteMeeting(m.id)}
+                      className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 shrink-0 transition"
+                      title="Удалить встречу"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 );
               })}

@@ -8,7 +8,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import {
   isItemAllowedForMain, isItemFocusForMain, calculateMissedAndPotential,
-  getInitials, REACTION_EMOJIS, DEFAULT_GLOBAL_PLANS
+  getInitials, REACTION_EMOJIS, DEFAULT_GLOBAL_PLANS, normalizeRole, formatMeetingReportText
 } from '@/lib/trackerConfig';
 import AdminModal from '@/components/AdminModal';
 import TeamReportView from '@/components/TeamReportView';
@@ -81,8 +81,8 @@ export default function SalesTrackerApp() {
   const [expandedMeetings, setExpandedMeetings] = useState<Record<string, boolean>>({});
   const [crossEmployeeFilter, setCrossEmployeeFilter] = useState('ALL');
 
-  const loadAllData = async (uid: string) => {
-    setLoading(true);
+  const loadAllData = async (uid: string, silent = false) => {
+    if (!silent) setLoading(true);
     const [pRes, allPRes, catRes, mRes, sRes, postRes, photoRes, schedRes, plansRes] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', uid).single(),
       supabase.from('profiles').select('*').order('full_name'),
@@ -94,8 +94,22 @@ export default function SalesTrackerApp() {
       supabase.from('schedules').select('*').eq('user_id', uid),
       supabase.from('global_plans').select('*'),
     ]);
-    if (pRes.data) setProfile(pRes.data);
-    if (allPRes.data) setProfiles(allPRes.data);
+    let overrides: Record<string, any> = {};
+    try {
+      const raw = localStorage.getItem('st_profile_overrides');
+      if (raw) overrides = JSON.parse(raw);
+    } catch {}
+    const applyOverride = (p: any) => {
+      if (!p) return p;
+      const ov = overrides[p.id];
+      const merged = ov ? { ...p, ...ov } : { ...p };
+      if (typeof merged.is_verified !== 'boolean') {
+        merged.is_verified = merged.disabled === true ? false : true;
+      }
+      return merged;
+    };
+    if (pRes.data) setProfile(applyOverride(pRes.data));
+    if (allPRes.data) setProfiles(allPRes.data.map(applyOverride));
     if (catRes.data) setCatalog(catRes.data);
     if (mRes.data) setMeetings(mRes.data);
     if (sRes.data) setShifts(sRes.data);
@@ -110,7 +124,7 @@ export default function SalesTrackerApp() {
         if (cached) setGlobalPlans(JSON.parse(cached));
       } catch {}
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   const handleSaveGlobalPlans = async (nextPlans: any[]) => {
@@ -288,16 +302,9 @@ export default function SalesTrackerApp() {
   };
 
   const handleCopyMeeting = (m) => {
-    const lines = [
-      `Встреча: ${m.main_product?.name} (${m.main_product?.variant}) — ${m.main_product?.price} ₽`,
-      ...(m.cross_products || []).map((c) => `+ Кросс: ${c.name} — ${c.price} ₽`),
-      ...(m.services || []).map((s) => `+ Услуга: ${s.name} — ${s.price} ₽`),
-      `МП (${m.mp_platform || 'Android'}): ${m.mp_installed ? 'Установил' : 'Не установил'}`,
-      `Комбо: ${m.combo_approved ? 'Одобрили' : 'Не одобрили'}`,
-      `Пенсионер: ${m.is_pensioner ? 'Да' : 'Нет'}`,
-      `Итого: ${m.total_amount} ₽`,
-    ];
-    navigator.clipboard?.writeText(lines.join('\n'));
+    const isOutsourceUser = normalizeRole(profile?.role) === 'outsource';
+    const text = formatMeetingReportText(m, isOutsourceUser);
+    navigator.clipboard?.writeText(text);
     alert('Отчёт по встрече скопирован!');
   };
 
@@ -380,7 +387,45 @@ export default function SalesTrackerApp() {
     );
   }
 
-  const isAdminOrTL = profile?.role === 'admin' || profile?.role === 'teamlead' || profile?.role === 'team_lead' || profile?.role === 'srkp';
+  const roleNorm = normalizeRole(profile?.role);
+  const isAdminOrTL = roleNorm === 'admin' || roleNorm === 'rn';
+  const isUnverified =
+    !isAdminOrTL && (profile?.is_verified === false || profile?.disabled === true);
+
+  if (isUnverified) {
+    return (
+      <div className="min-h-screen bg-[#F4F5F8] flex items-center justify-center p-4" style={{ backgroundColor: darkTheme ? '#0B0F17' : undefined, color: darkTheme ? '#F1F5F9' : undefined }}>
+        <div className="bg-white w-full max-w-md rounded-3xl p-8 shadow-sm space-y-5 text-center border border-red-100">
+          <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 font-bold text-xl flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-xl font-extrabold text-gray-900">Доступ к сайту ограничен</h1>
+            <p className="text-xs text-gray-500">
+              Ваш аккаунт ожидает подтверждения (верификации) руководителем или администратором.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => loadAllData(session.user.id)}
+              className="w-full bg-[#4F46E5] text-white font-semibold py-3 rounded-2xl text-xs shadow-sm hover:bg-indigo-700 transition"
+            >
+              Проверить статус доступа
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full bg-gray-100 text-gray-600 font-semibold py-3 rounded-2xl text-xs hover:bg-gray-200 transition"
+            >
+              Выйти из аккаунта
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const mainProducts = catalog.filter((c) => c.is_active && c.category === 'main');
   const availableCross = selectedMain ? catalog.filter((c) => c.is_active && c.category === 'cross' && isItemAllowedForMain(c, selectedMain)) : [];
   const availableServices = selectedMain ? catalog.filter((c) => c.is_active && c.category === 'service' && isItemAllowedForMain(c, selectedMain)) : [];
@@ -788,7 +833,6 @@ export default function SalesTrackerApp() {
         {activeTab === 'info' && showTeamReport && (
           <main className="p-4 md:py-6">
             <TeamReportView
-              profile={profile}
               profiles={profiles}
               meetings={meetings}
               catalog={catalog}
@@ -828,7 +872,7 @@ export default function SalesTrackerApp() {
                 globalPlans={globalPlans.length > 0 ? globalPlans : DEFAULT_GLOBAL_PLANS}
                 onSaveGlobalPlans={handleSaveGlobalPlans}
                 targetDateStr={targetDateStr}
-                onRefreshData={() => loadAllData(session.user.id)}
+                onRefreshData={() => loadAllData(session.user.id, true)}
               />
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1050,7 +1094,7 @@ export default function SalesTrackerApp() {
           meetings={meetings}
           globalPlans={globalPlans.length > 0 ? globalPlans : DEFAULT_GLOBAL_PLANS}
           onSaveGlobalPlans={handleSaveGlobalPlans}
-          onRefreshAll={() => loadAllData(session.user.id)}
+          onRefreshAll={() => loadAllData(session.user.id, true)}
         />
       )}
     </div>
