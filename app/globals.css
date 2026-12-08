@@ -83,17 +83,28 @@ html.dark [class*="bg-slate-100"] {
   color: var(--text) !important;
 }
 
-[data-theme="dark"] button:not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-blue"]):not([class*="bg-purple"]):not([data-picked]),
-html.dark button:not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-blue"]):not([class*="bg-purple"]):not([data-picked]) {
+[data-theme="dark"] button:not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-blue"]):not([class*="bg-purple"]):not([data-picked]):not([data-brand-logo]),
+html.dark button:not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-blue"]):not([class*="bg-purple"]):not([data-picked]):not([data-brand-logo]) {
   background-color: var(--surface-2) !important;
   color: var(--text) !important;
   border-color: var(--border) !important;
 }
 
-[data-theme="dark"] button:hover:not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-blue"]):not([class*="bg-purple"]):not([data-picked]),
-html.dark button:hover:not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-blue"]):not([class*="bg-purple"]):not([data-picked]) {
+[data-theme="dark"] button:hover:not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-blue"]):not([class*="bg-purple"]):not([data-picked]):not([data-brand-logo]),
+html.dark button:hover:not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-blue"]):not([class*="bg-purple"]):not([data-picked]):not([data-brand-logo]) {
   background-color: #222632 !important;
   border-color: var(--border-strong) !important;
+}
+
+[data-brand-logo],
+[data-theme="dark"] [data-brand-logo],
+[data-theme="dark"] [data-brand-logo]:hover,
+html.dark [data-brand-logo],
+html.dark [data-brand-logo]:hover {
+  background: transparent !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
 }
 
 [data-theme="dark"] [class*="text-gray-900"],
