@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   FileText, BarChart2, Trophy, Users, User, Bell, MoreVertical, Check, Plus,
-  Shield, LogOut, Smartphone, Camera, Lock, Target, X
+  Shield, LogOut, Smartphone, Camera, Lock, Target, X, Trash2
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import {
@@ -640,7 +640,10 @@ export default function SalesTrackerApp() {
 
             <div className="relative bg-white rounded-3xl p-4 md:p-5 shadow-sm space-y-3 overflow-hidden">
               {!hasPhotoReportToday && (
-                <div className="absolute inset-0 z-20 bg-white/80 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center">
+                <div
+                  data-photo-lock-overlay="true"
+                  className="absolute inset-0 z-20 bg-white/55 backdrop-blur-[1.5px] flex flex-col items-center justify-center p-4 text-center"
+                >
                   <div className="w-10 h-10 rounded-2xl bg-gray-100 text-gray-500 flex items-center justify-center mb-2"><Lock className="w-5 h-5" /></div>
                   <div className="font-extrabold text-sm text-gray-900">Сделайте фотоотчет</div>
                   <div className="text-xs text-gray-500 mt-0.5">Трекер откроется после подтверждения фотоотчёта — нажмите «Сейчас сделаю»</div>
@@ -967,7 +970,9 @@ export default function SalesTrackerApp() {
                             <div className="flex items-center gap-2">
                               <button onClick={() => handleEditMeeting(m)} className="flex-1 py-2 rounded-xl border border-indigo-200 text-indigo-600 text-xs font-bold">Редактировать</button>
                               <button onClick={() => handleCopyMeeting(m)} className="flex-1 py-2 rounded-xl bg-[#4F46E5] text-white text-xs font-bold">Копировать</button>
-                              <button onClick={() => handleDeleteOwnMeeting(m.id)} className="px-3 py-2 rounded-xl bg-red-50 text-red-500 text-xs font-bold">✕</button>
+                              <button onClick={() => handleDeleteOwnMeeting(m.id)} title="Удалить встречу" aria-label="Удалить встречу" className="px-3 py-2 rounded-xl bg-red-50 text-red-500 hover:bg-red-100 text-xs font-bold flex items-center justify-center transition">
+                                <Trash2 className="w-4 h-4" />
+                              </button>
                             </div>
                           </div>
                         )}

@@ -59,13 +59,13 @@ html:not(.dark):not([data-theme="dark"]) body {
 [data-theme="dark"] header,
 [data-theme="dark"] nav,
 [data-theme="dark"] [data-app-header],
-[data-theme="dark"] [class*="bg-white"],
-[data-theme="dark"] [class*="bg-white/"],
+[data-theme="dark"] [class*="bg-white"]:not([data-photo-lock-overlay="true"]),
+[data-theme="dark"] [class*="bg-white/"]:not([data-photo-lock-overlay="true"]),
 html.dark header,
 html.dark nav,
 html.dark [data-app-header],
-html.dark [class*="bg-white"],
-html.dark [class*="bg-white/"] {
+html.dark [class*="bg-white"]:not([data-photo-lock-overlay="true"]),
+html.dark [class*="bg-white/"]:not([data-photo-lock-overlay="true"]) {
   background-color: var(--surface) !important;
   color: var(--text) !important;
   border-color: var(--border) !important;
@@ -214,18 +214,34 @@ html.dark button[aria-pressed="true"] {
 [data-theme="dark"] main [style*="background-color: rgb(255, 255, 255)"],
 [data-theme="dark"] main [style*="background-color:#fff"],
 [data-theme="dark"] main [style*="background-color: #fff"],
-[data-theme="dark"] [class*="bg-white"],
+[data-theme="dark"] [class*="bg-white"]:not([data-photo-lock-overlay="true"]),
 html.dark main [style*="background: rgb(255, 255, 255)"],
 html.dark main [style*="background:#fff"],
 html.dark main [style*="background: #fff"],
 html.dark main [style*="background-color: rgb(255, 255, 255)"],
 html.dark main [style*="background-color:#fff"],
 html.dark main [style*="background-color: #fff"],
-html.dark [class*="bg-white"] {
+html.dark [class*="bg-white"]:not([data-photo-lock-overlay="true"]) {
   background: #14161d !important;
   background-color: #14161d !important;
   color: #f2f3f7 !important;
   border-color: #ffffff14 !important;
+}
+
+/* Полупрозрачный оверлей «Сделайте фотоотчет», чтобы сетка продуктов была видна за ним */
+[data-photo-lock-overlay="true"] {
+  background: rgba(255, 255, 255, 0.52) !important;
+  background-color: rgba(255, 255, 255, 0.52) !important;
+  backdrop-filter: blur(1.5px) !important;
+  -webkit-backdrop-filter: blur(1.5px) !important;
+}
+
+[data-theme="dark"] [data-photo-lock-overlay="true"],
+html.dark [data-photo-lock-overlay="true"] {
+  background: rgba(20, 22, 29, 0.55) !important;
+  background-color: rgba(20, 22, 29, 0.55) !important;
+  backdrop-filter: blur(1.5px) !important;
+  -webkit-backdrop-filter: blur(1.5px) !important;
 }
 
 [data-theme="dark"] [class*="bg-indigo-50"],
