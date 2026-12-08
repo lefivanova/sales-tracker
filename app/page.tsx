@@ -78,6 +78,8 @@ export default function SalesTrackerApp() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullNameInput, setFullNameInput] = useState('');
+  const [pdConsentAccepted, setPdConsentAccepted] = useState(false);
+  const [showPdConsentModal, setShowPdConsentModal] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [activeTab, setActiveTab] = useState('report');
@@ -201,13 +203,17 @@ export default function SalesTrackerApp() {
 
   const handleAuth = async (e) => {
     e.preventDefault();
+    if (!pdConsentAccepted) {
+      alert('Для входа или регистрации необходимо подтвердить согласие на обработку персональных данных.');
+      return;
+    }
     if (authMode === 'login') {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) alert(error.message);
     } else {
       const { error } = await supabase.auth.signUp({
         email, password,
-        options: { data: { full_name: fullNameInput || email.split('@')[0] } },
+        options: { data: { full_name: fullNameInput || email.split('@')[0], pd_consent_at: new Date().toISOString() } },
       });
       if (error) alert(error.message);
       else alert('Регистрация успешна! Теперь войдите в аккаунт.');
@@ -436,7 +442,39 @@ export default function SalesTrackerApp() {
             )}
             <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm" />
             <input type="password" required placeholder="Пароль" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm" />
-            <button type="submit" className="w-full bg-[#4F46E5] text-white font-semibold py-3.5 rounded-2xl text-sm shadow-sm hover:bg-indigo-700 transition">
+            <div className="flex items-start gap-2.5 px-1 pt-0.5 text-left">
+              <input
+                id="pd-consent-checkbox"
+                type="checkbox"
+                checked={pdConsentAccepted}
+                onChange={(e) => setPdConsentAccepted(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded border-gray-300 text-[#4F46E5] focus:ring-indigo-500 cursor-pointer shrink-0 accent-[#4F46E5]"
+              />
+              <label htmlFor="pd-consent-checkbox" className="text-xs text-gray-600 leading-snug select-none cursor-pointer">
+                Даю{' '}
+                <button
+                  type="button"
+                  data-brand-logo="true"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setShowPdConsentModal(true);
+                  }}
+                  className="text-indigo-600 font-semibold underline hover:text-indigo-700 bg-transparent border-0 p-0 inline"
+                >
+                  согласие на обработку персональных данных
+                </button>{' '}
+                (152-ФЗ)
+              </label>
+            </div>
+            <button
+              type="submit"
+              disabled={!pdConsentAccepted}
+              className={`w-full font-semibold py-3.5 rounded-2xl text-sm shadow-sm transition ${
+                pdConsentAccepted
+                  ? 'bg-[#4F46E5] text-white hover:bg-indigo-700'
+                  : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+              }`}
+            >
               {authMode === 'login' ? 'Войти' : 'Зарегистрироваться'}
             </button>
           </form>
@@ -444,6 +482,154 @@ export default function SalesTrackerApp() {
             {authMode === 'login' ? 'Нет аккаунта? Регистрация' : 'Уже есть аккаунт? Войти'}
           </button>
         </div>
+
+        {showPdConsentModal && (
+          <div
+            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+            onClick={() => setShowPdConsentModal(false)}
+          >
+            <div
+              className="bg-white w-full max-w-2xl max-h-[85vh] rounded-3xl shadow-2xl border border-gray-100 flex flex-col overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-[#4F46E5] text-white flex items-center justify-center shrink-0">
+                    <Shield className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-extrabold text-sm text-gray-900">
+                      Согласие на обработку персональных данных
+                    </div>
+                    <div className="text-[11px] text-gray-500">
+                      Федеральный закон от 27.07.2006 № 152-ФЗ «О персональных данных»
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPdConsentModal(false)}
+                  className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 flex items-center justify-center transition shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 overflow-y-auto text-xs text-gray-700 leading-relaxed space-y-3 text-left">
+                <p>
+                  Отмечая поле «Даю согласие на обработку персональных данных» при регистрации в Сервисе или при входе в него, я свободно, своей волей и в своём интересе даю конкретное, предметное, информированное, сознательное и однозначное согласие Оператору на обработку моих персональных данных на следующих условиях (ст. 9 Федерального закона от 27.07.2006 № 152-ФЗ «О персональных данных»).
+                </p>
+
+                <div>
+                  <div className="font-extrabold text-gray-900 mb-0.5">1. Оператор</div>
+                  <p>
+                    Федоркова Олеся Ивановна (далее — «Оператор»). Адрес электронной почты для обращений:{' '}
+                    <a href="mailto:lefivanova@gmail.com" className="text-indigo-600 font-semibold underline">
+                      lefivanova@gmail.com
+                    </a>.
+                  </p>
+                </div>
+
+                <div>
+                  <div className="font-extrabold text-gray-900 mb-0.5">2. Добровольность</div>
+                  <p>
+                    Регистрация и использование Сервиса добровольны. Я могу не регистрироваться в Сервисе или в любой момент отказаться от его использования и отозвать согласие; это не влечёт для меня неблагоприятных последствий, в том числе по месту работы или в отношениях с заказчиком.
+                  </p>
+                </div>
+
+                <div>
+                  <div className="font-extrabold text-gray-900 mb-0.5">3. Цели обработки</div>
+                  <p>
+                    Регистрация и идентификация в сервисе PulseSale (https://pulsesale.netlify.app, далее — «Сервис»); ведение личного кабинета; учёт результатов работы (встреч и продаж), планов и графика работы; расчёт показателей эффективности и вознаграждения; формирование рейтингов и отчётности для руководителей; обмен сообщениями между пользователями Сервиса; направление уведомлений о работе Сервиса; обеспечение безопасности Сервиса.
+                  </p>
+                </div>
+
+                <div>
+                  <div className="font-extrabold text-gray-900 mb-0.5">4. Перечень персональных данных</div>
+                  <ul className="list-disc pl-4 space-y-1">
+                    <li>фамилия и имя (или инициалы); адрес электронной почты; пароль (хранится исключительно в виде криптографического хеша);</li>
+                    <li>роль в Сервисе (Админ, Руководитель направления — РН, Надомник, Аутсорс), должность, принадлежность к компании-партнёру, закреплённый руководитель направления (РН);</li>
+                    <li>населенный пункт (необязательное поле в профиле: можно не заполнять, на доступ к Сервису это не влияет);</li>
+                    <li>сведения о результатах работы: проведённые встречи, оформленные основные продукты, кросс-продукты и услуги, отметки о наличии фотоотчёта (без загрузки самих фотографий клиентов), выполнение планов KPI, баллы, рейтинги, достижения (бейджи), расчётное вознаграждение;</li>
+                    <li>график работы: рабочие смены, выходные, больничные, отпуска, примечания к ним, статус согласования заявок и история их изменений;</li>
+                    <li>реакции (эмодзи) к карточкам встреч в командной ленте и публикации руководителей в информационной ленте;</li>
+                    <li>сведения о статусе верификации (допуска к Сервису) и отключении учётной записи администратором или руководителем направления;</li>
+                    <li>технические данные: идентификаторы сессии и токены авторизации, технические журналы запросов (IP-адрес, сведения о браузере и времени обращения), локальные настройки интерфейса (включая выбранную тему оформления).</li>
+                  </ul>
+                </div>
+
+                <div>
+                  <div className="font-extrabold text-gray-900 mb-0.5">5. Действия с данными и способы обработки</div>
+                  <p>
+                    Сбор, запись, систематизация, накопление, хранение, уточнение (обновление, изменение), извлечение, использование, предоставление (доступ внутри Сервиса), обезличивание, блокирование, удаление, уничтожение. Обработка смешанная, с использованием средств автоматизации.
+                  </p>
+                </div>
+
+                <div>
+                  <div className="font-extrabold text-gray-900 mb-0.5">6. Кому доступны данные внутри Сервиса</div>
+                  <ul className="list-disc pl-4 space-y-1">
+                    <li>Имя, компания, руководитель направления, количество встреч, оформленные продукты, рейтинги, достижения и реакции доступны авторизованным и верифицированным пользователям Сервиса (в разделах «Топ», «Кросс» и командной статистике).</li>
+                    <li>Расчётное вознаграждение видят только сам пользователь (при этом пользователь может скрыть свой доход в общем рейтинге), его руководитель направления (РН) и администраторы Сервиса.</li>
+                    <li>График работы и заявки на смены доступны самому пользователю, руководителям направлений (РН) и администраторам.</li>
+                    <li>Неограниченному кругу лиц (вне Сервиса) персональные данные не раскрываются и не публикуются.</li>
+                  </ul>
+                </div>
+
+                <div>
+                  <div className="font-extrabold text-gray-900 mb-0.5">7. Автоматизированная обработка и верификация доступа</div>
+                  <ul className="list-disc pl-4 space-y-1">
+                    <li>Показатели эффективности (KPI), рейтинги, достижения и расчётное вознаграждение вычисляются автоматически и носят исключительно справочный (информационный) характер: решения, порождающие юридические последствия (в том числе о фактических выплатах), на их основании исключительно автоматически не принимаются.</li>
+                    <li>Доступ нового пользователя к функционалу Сервиса открывается после подтверждения (верификации) учётной записи администратором или руководителем направления (РН), а также может быть ограничен ими при прекращении сотрудничества. Пользователь вправе обратиться к Оператору по вопросам статуса своей учётной записи.</li>
+                  </ul>
+                </div>
+
+                <div>
+                  <div className="font-extrabold text-gray-900 mb-0.5">8. Хранение данных и привлекаемые сервисы</div>
+                  <p>
+                    Для обеспечения функционирования Сервиса, аутентификации и хранения базы данных используются облачная инфраструктура базы данных (Supabase) и хостинг веб-приложения. Передача данных между браузером пользователя и сервером осуществляется по защищённому протоколу HTTPS.
+                  </p>
+                </div>
+
+                <div>
+                  <div className="font-extrabold text-gray-900 mb-0.5">9. Срок действия и отзыв согласия</div>
+                  <p>
+                    Согласие действует с момента его предоставления при регистрации (или входе) до удаления учётной записи либо до момента отзыва согласия.
+                  </p>
+                  <p className="mt-1">
+                    Согласие можно отозвать в любой момент, направив обращение на адрес электронной почты{' '}
+                    <a href="mailto:lefivanova@gmail.com" className="text-indigo-600 font-semibold underline">
+                      lefivanova@gmail.com
+                    </a>{' '}
+                    — желательно с адреса электронной почты, указанного при регистрации; при обращении с другого адреса Оператор вправе запросить дополнительные сведения для подтверждения личности. Оператор прекращает обработку и удаляет персональные данные (либо обезличивает сведения о продажах для сохранения целостности командной статистики) в срок не более 30 дней с даты получения отзыва (ч. 5 ст. 21 152-ФЗ). Без действующего согласия использование Сервиса невозможно, поэтому учётная запись после отзыва согласия удаляется.
+                  </p>
+                  <p className="mt-1">
+                    Отзыв согласия не влияет на законность обработки, осуществлявшейся до его получения. Обезличенные сведения о продажах (без имени и иных идентификаторов) могут сохраняться в сводной отчётности команды.
+                  </p>
+                </div>
+              </div>
+
+              <div className="px-5 py-3.5 border-t border-gray-100 flex items-center justify-end gap-2 bg-gray-50/70">
+                <button
+                  type="button"
+                  onClick={() => setShowPdConsentModal(false)}
+                  className="px-4 py-2 rounded-xl bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-bold transition"
+                >
+                  Закрыть
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPdConsentAccepted(true);
+                    setShowPdConsentModal(false);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-[#4F46E5] hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition"
+                >
+                  Принять согласие
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
