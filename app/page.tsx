@@ -114,6 +114,7 @@ export default function SalesTrackerApp() {
   const [expandedMeetings, setExpandedMeetings] = useState<Record<string, boolean>>({});
   const [crossEmployeeFilter, setCrossEmployeeFilter] = useState('ALL');
   const [copyToastMessage, setCopyToastMessage] = useState('');
+  const [deleteConfirmMeetingId, setDeleteConfirmMeetingId] = useState<any>(null);
 
   const loadAllData = async (uid: string, silent = false) => {
     if (!silent) setLoading(true);
@@ -345,9 +346,15 @@ export default function SalesTrackerApp() {
     }, 2400);
   };
 
-  const handleDeleteOwnMeeting = async (meetingId) => {
-    if (!confirm('Удалить эту встречу?')) return;
-    await supabase.from('meetings').delete().eq('id', meetingId);
+  const handleDeleteOwnMeeting = (meetingId) => {
+    setDeleteConfirmMeetingId(meetingId);
+  };
+
+  const confirmDeleteOwnMeeting = async () => {
+    if (!deleteConfirmMeetingId) return;
+    const idToDelete = deleteConfirmMeetingId;
+    setDeleteConfirmMeetingId(null);
+    await supabase.from('meetings').delete().eq('id', idToDelete);
     await loadAllData(session.user.id);
   };
 
@@ -1235,6 +1242,43 @@ export default function SalesTrackerApp() {
                   </span>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteConfirmMeetingId && (
+        <div
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setDeleteConfirmMeetingId(null)}
+        >
+          <div
+            className="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl border border-gray-100 space-y-4 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-11 h-11 rounded-2xl bg-red-50 text-red-500 flex items-center justify-center mx-auto">
+              <Trash2 className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <div className="font-extrabold text-sm text-gray-900">Удалить эту встречу?</div>
+              <div className="text-xs text-gray-500">Это действие нельзя будет отменить</div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmMeetingId(null)}
+                className="py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition"
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                data-picked="negative"
+                onClick={confirmDeleteOwnMeeting}
+                className="py-2.5 rounded-xl bg-red-50 border border-red-500 text-red-600 hover:bg-red-100 text-xs font-bold transition"
+              >
+                Удалить
+              </button>
             </div>
           </div>
         </div>
