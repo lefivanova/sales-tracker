@@ -113,6 +113,7 @@ export default function SalesTrackerApp() {
   const [historyPeriod, setHistoryPeriod] = useState('today');
   const [expandedMeetings, setExpandedMeetings] = useState<Record<string, boolean>>({});
   const [crossEmployeeFilter, setCrossEmployeeFilter] = useState('ALL');
+  const [copyToastMessage, setCopyToastMessage] = useState('');
 
   const loadAllData = async (uid: string, silent = false) => {
     if (!silent) setLoading(true);
@@ -338,7 +339,10 @@ export default function SalesTrackerApp() {
     const isOutsourceUser = normalizeRole(profile?.role) === 'outsource';
     const text = formatMeetingReportText(m, isOutsourceUser);
     navigator.clipboard?.writeText(text);
-    alert('Отчёт по встрече скопирован!');
+    setCopyToastMessage('Отчет по встрече скопирован!');
+    window.setTimeout(() => {
+      setCopyToastMessage((prev) => (prev === 'Отчет по встрече скопирован!' ? '' : prev));
+    }, 2400);
   };
 
   const handleDeleteOwnMeeting = async (meetingId) => {
@@ -675,9 +679,9 @@ export default function SalesTrackerApp() {
                   {selectedMain.variants?.length > 1 && (
                     <div className="flex flex-wrap gap-2">
                       {selectedMain.variants.map((v, idx) => (
-                        <button key={idx} onClick={() => setSelectedVariantIdx(idx)}
+                        <button key={idx} data-picked={selectedVariantIdx === idx ? 'true' : undefined} onClick={() => setSelectedVariantIdx(idx)}
                           className={`px-4 py-2 rounded-xl text-xs font-bold border transition ${selectedVariantIdx === idx ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
-                          {v.label} {v.price}₽
+                          {selectedVariantIdx === idx ? '✓ ' : ''}{v.label} {v.price}₽
                         </button>
                       ))}
                     </div>
@@ -695,8 +699,9 @@ export default function SalesTrackerApp() {
                 {selectedCross.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {selectedCross.map((c) => (
-                      <button key={c.id} onClick={() => toggleCrossProduct(c)} className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-semibold">
-                        {c.name} · {c.price}₽ ✕
+                      <button key={c.id} data-picked="true" onClick={() => toggleCrossProduct(c)} className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-400 text-emerald-800 text-xs font-semibold flex items-center gap-1.5">
+                        <span>✓ {c.name} · {c.price}₽</span>
+                        <span className="opacity-70">✕</span>
                       </button>
                     ))}
                   </div>
@@ -716,9 +721,9 @@ export default function SalesTrackerApp() {
                         const isFocus = isItemFocusForMain(item, selectedMain);
                         const isPicked = selectedCross.some((c) => c.id === item.id);
                         return (
-                          <button key={item.id} onClick={() => toggleCrossProduct(item)}
+                          <button key={item.id} data-picked={isPicked ? 'true' : undefined} onClick={() => toggleCrossProduct(item)}
                             className={`p-2 rounded-2xl border text-center min-h-[56px] flex flex-col items-center justify-center ${isPicked ? 'border-emerald-500 bg-emerald-50' : isFocus ? 'border-amber-400 bg-amber-50/30' : 'border-gray-200 hover:bg-gray-50'}`}>
-                            <span className="text-[11px] font-bold text-gray-900 leading-tight">{item.name}</span>
+                            <span className="text-[11px] font-bold text-gray-900 leading-tight">{isPicked ? '✓ ' : ''}{item.name}</span>
                           </button>
                         );
                       })}
@@ -740,9 +745,12 @@ export default function SalesTrackerApp() {
                     const isPicked = selectedServices.some((s) => s.id === srv.id);
                     const price = srv.variants?.[0]?.price ?? 0;
                     return (
-                      <button key={srv.id} onClick={() => toggleService(srv)}
-                        className={`p-2.5 rounded-2xl border text-left flex flex-col justify-between min-h-[64px] transition ${isPicked ? 'border-emerald-500 bg-emerald-50' : isFocus ? 'border-amber-400 bg-white hover:bg-amber-50/20' : 'border-gray-200 bg-white hover:bg-gray-50'}`}>
-                        <span className="text-[11px] font-bold text-gray-900 leading-tight">{srv.name}</span>
+                      <button key={srv.id} data-picked={isPicked ? 'true' : undefined} onClick={() => toggleService(srv)}
+                        className={`p-2.5 rounded-2xl border text-left flex flex-col justify-between min-h-[64px] transition ${isPicked ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500/40' : isFocus ? 'border-amber-400 bg-white hover:bg-amber-50/20' : 'border-gray-200 bg-white hover:bg-gray-50'}`}>
+                        <div className="flex items-start justify-between gap-1 w-full">
+                          <span className="text-[11px] font-bold text-gray-900 leading-tight">{srv.name}</span>
+                          {isPicked && <span className="text-emerald-500 text-xs font-extrabold shrink-0">✓</span>}
+                        </div>
                         <span className="text-[10px] text-gray-500 mt-1">{price === 0 ? 'бесплатно' : `${price}₽`}</span>
                       </button>
                     );
@@ -757,16 +765,38 @@ export default function SalesTrackerApp() {
                   <div className="pb-3.5 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-sm text-gray-900 flex items-center gap-2"><Smartphone className="w-4 h-4 text-gray-500" /> МП</span>
-                      <div className="flex bg-gray-100 rounded-xl p-0.5 text-xs font-semibold w-52">
+                      <div className="flex bg-gray-100 rounded-xl p-0.5 text-xs font-semibold w-52 gap-1">
                         {['Android', 'iOS'].map((os) => (
-                          <button key={os} onClick={() => setMpPlatform(os)} className={`flex-1 py-1 rounded-lg transition ${mpPlatform === os ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500'}`}>{os}</button>
+                          <button
+                            key={os}
+                            type="button"
+                            data-picked={mpPlatform === os ? 'segment' : undefined}
+                            onClick={() => setMpPlatform(os)}
+                            className={`flex-1 py-1 rounded-lg border transition ${mpPlatform === os ? 'bg-indigo-50 border-indigo-500 text-indigo-700 shadow-xs' : 'border-transparent text-gray-500'}`}
+                          >
+                            {mpPlatform === os ? `✓ ${os}` : os}
+                          </button>
                         ))}
                       </div>
                     </div>
                     <div className="flex justify-end">
                       <div className="grid grid-cols-2 gap-1.5 w-full sm:w-64">
-                        <button onClick={() => setMpInstalled(true)} className={`py-2 rounded-xl text-xs font-semibold border transition ${mpInstalled === true ? 'bg-emerald-50 border-emerald-600 text-emerald-700' : 'bg-gray-100 border-transparent text-gray-700'}`}>Установил</button>
-                        <button onClick={() => setMpInstalled(false)} className={`py-2 rounded-xl text-xs font-semibold border transition ${mpInstalled === false ? 'bg-red-50 border-red-500 text-red-700' : 'bg-gray-100 border-transparent text-gray-700'}`}>Не установил</button>
+                        <button
+                          type="button"
+                          data-picked={mpInstalled === true ? 'positive' : undefined}
+                          onClick={() => setMpInstalled(true)}
+                          className={`py-2 rounded-xl text-xs font-semibold border transition ${mpInstalled === true ? 'bg-emerald-50 border-emerald-600 text-emerald-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
+                        >
+                          {mpInstalled === true ? '✓ Установил' : 'Установил'}
+                        </button>
+                        <button
+                          type="button"
+                          data-picked={mpInstalled === false ? 'negative' : undefined}
+                          onClick={() => setMpInstalled(false)}
+                          className={`py-2 rounded-xl text-xs font-semibold border transition ${mpInstalled === false ? 'bg-red-50 border-red-500 text-red-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
+                        >
+                          {mpInstalled === false ? '✕ Не установил' : 'Не установил'}
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -775,16 +805,44 @@ export default function SalesTrackerApp() {
                 <div className="py-3.5 flex items-center justify-between gap-2">
                   <span className="font-bold text-sm text-gray-900 flex items-center gap-1.5"><span className="text-gray-400">+</span> Комбо</span>
                   <div className="grid grid-cols-2 gap-1.5 w-52 sm:w-64">
-                    <button onClick={() => setComboApproved(true)} className={`py-2 rounded-xl text-xs font-semibold border transition ${comboApproved === true ? 'bg-emerald-50 border-emerald-600 text-emerald-700' : 'bg-gray-100 border-transparent text-gray-700'}`}>Одобрили</button>
-                    <button onClick={() => setComboApproved(false)} className={`py-2 rounded-xl text-xs font-semibold border transition ${comboApproved === false ? 'bg-red-50 border-red-500 text-red-700' : 'bg-gray-100 border-transparent text-gray-700'}`}>Не одобрили</button>
+                    <button
+                      type="button"
+                      data-picked={comboApproved === true ? 'positive' : undefined}
+                      onClick={() => setComboApproved(true)}
+                      className={`py-2 rounded-xl text-xs font-semibold border transition ${comboApproved === true ? 'bg-emerald-50 border-emerald-600 text-emerald-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
+                    >
+                      {comboApproved === true ? '✓ Одобрили' : 'Одобрили'}
+                    </button>
+                    <button
+                      type="button"
+                      data-picked={comboApproved === false ? 'negative' : undefined}
+                      onClick={() => setComboApproved(false)}
+                      className={`py-2 rounded-xl text-xs font-semibold border transition ${comboApproved === false ? 'bg-red-50 border-red-500 text-red-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
+                    >
+                      {comboApproved === false ? '✕ Не одобрили' : 'Не одобрили'}
+                    </button>
                   </div>
                 </div>
 
                 <div className="pt-3.5 flex items-center justify-between gap-2">
                   <span className="font-bold text-sm text-gray-900 flex items-center gap-1.5"><User className="w-4 h-4 text-gray-400" /> Пенсионер</span>
                   <div className="grid grid-cols-2 gap-1.5 w-52 sm:w-64">
-                    <button onClick={() => setIsPensioner(true)} className={`py-2 rounded-xl text-xs font-semibold border transition ${isPensioner === true ? 'bg-emerald-50 border-emerald-600 text-emerald-700' : 'bg-gray-100 border-transparent text-gray-700'}`}>Да</button>
-                    <button onClick={() => setIsPensioner(false)} className={`py-2 rounded-xl text-xs font-semibold border transition ${isPensioner === false ? 'bg-red-50 border-red-500 text-red-700' : 'bg-gray-100 border-transparent text-gray-700'}`}>Нет</button>
+                    <button
+                      type="button"
+                      data-picked={isPensioner === true ? 'positive' : undefined}
+                      onClick={() => setIsPensioner(true)}
+                      className={`py-2 rounded-xl text-xs font-semibold border transition ${isPensioner === true ? 'bg-emerald-50 border-emerald-600 text-emerald-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
+                    >
+                      {isPensioner === true ? '✓ Да' : 'Да'}
+                    </button>
+                    <button
+                      type="button"
+                      data-picked={isPensioner === false ? 'negative' : undefined}
+                      onClick={() => setIsPensioner(false)}
+                      className={`py-2 rounded-xl text-xs font-semibold border transition ${isPensioner === false ? 'bg-red-50 border-red-500 text-red-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
+                    >
+                      {isPensioner === false ? '✕ Нет' : 'Нет'}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -801,6 +859,47 @@ export default function SalesTrackerApp() {
                 ))}
               </div>
             )}
+
+            {selectedMain && activeMainObject && (
+              <div className="bg-white rounded-3xl p-4 md:p-5 shadow-sm space-y-2.5 border border-indigo-100">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">✅ Выбрано по встрече</span>
+                  {normalizeRole(profile?.role) !== 'outsource' && (
+                    <span className="text-xs font-extrabold text-emerald-600">{calcResult.total.toLocaleString('ru-RU')} ₽</span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <span data-picked="true" className="px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-400 text-emerald-800 text-xs font-bold">
+                    ✓ {activeMainObject.name}{activeMainObject.variant && activeMainObject.variant !== 'Стандарт' ? ` (${activeMainObject.variant})` : ''}
+                    {normalizeRole(profile?.role) !== 'outsource' ? ` · ${activeMainObject.price}₽` : ''}
+                  </span>
+                  {selectedCross.map((c) => (
+                    <span key={`sum-cross-${c.id}`} data-picked="true" className="px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-400 text-emerald-800 text-xs font-semibold">
+                      ✓ {c.name}{normalizeRole(profile?.role) !== 'outsource' ? ` · ${c.price}₽` : ''}
+                    </span>
+                  ))}
+                  {selectedServices.map((s) => (
+                    <span key={`sum-srv-${s.id}`} data-picked="true" className="px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-400 text-emerald-800 text-xs font-semibold">
+                      ✓ {s.name}{normalizeRole(profile?.role) !== 'outsource' && Number(s.price) > 0 ? ` · ${s.price}₽` : ''}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2.5 pt-1">
+              {normalizeRole(profile?.role) !== 'outsource' && (
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-sm text-gray-500">Сумма:</span>
+                  <span className="text-2xl font-extrabold text-[#15803D]">{calcResult.total.toLocaleString('ru-RU')} ₽</span>
+                </div>
+              )}
+              <button onClick={handleSaveMeeting} disabled={!selectedMain || (selectedMain.show_mp && mpInstalled === null)}
+                className={`w-full py-3.5 rounded-2xl font-bold text-sm transition ${!selectedMain || (selectedMain.show_mp && mpInstalled === null) ? 'bg-gray-200 text-gray-500' : 'bg-[#4F46E5] text-white shadow-md hover:bg-indigo-700'}`}>
+                {!selectedMain ? 'Выберите продукт' : selectedMain.show_mp && mpInstalled === null ? 'Отметьте установку МП' : 'Сохранить встречу'}
+              </button>
+            </div>
+
             <div className="pt-2 space-y-3">
               <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">📋 Сегодняшние встречи</div>
               <div className="flex gap-2">
@@ -821,26 +920,55 @@ export default function SalesTrackerApp() {
                     const meetingNumber = filteredHistoryMeetings.length - idx;
                     const isExpanded = Boolean(expandedMeetings[m.id]);
                     const missedTotal = (m.missed_items || []).reduce((acc, x) => acc + Number(x.price || 0), 0);
+                    const isOutsourceUser = normalizeRole(profile?.role) === 'outsource';
+                    const formattedReport = formatMeetingReportText(m, isOutsourceUser);
+                    const crossList = Array.isArray(m.cross_products) ? m.cross_products : [];
+                    const srvList = Array.isArray(m.services) ? m.services : [];
                     return (
                       <div key={m.id} className="bg-white border border-gray-100 rounded-3xl p-4 shadow-sm space-y-3">
                         <button onClick={() => setExpandedMeetings((prev) => ({ ...prev, [m.id]: !prev[m.id] }))} className="w-full flex items-center justify-between text-left">
                           <div className="flex items-center gap-2.5">
                             <span className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 font-bold text-xs flex items-center justify-center">#{meetingNumber}</span>
                             <div>
-                              <div className="font-extrabold text-sm text-gray-900">{m.main_product?.name} · {m.main_product?.variant}</div>
+                              <div className="font-extrabold text-sm text-gray-900">
+                                {m.main_product?.name}{m.main_product?.variant && m.main_product?.variant !== 'Стандарт' ? ` ${m.main_product.variant}` : ''}
+                              </div>
                               <div className="text-[11px] text-gray-400">{m.meeting_time || m.meeting_date}</div>
                             </div>
                           </div>
-                          <div className="text-right">
-                            <div className="font-extrabold text-base text-emerald-700">{m.total_amount} ₽</div>
-                            {missedTotal > 0 && <div className="text-[11px] text-amber-500 font-semibold">упущено +{missedTotal} ₽</div>}
-                          </div>
+                          {!isOutsourceUser && (
+                            <div className="text-right">
+                              <div className="font-extrabold text-base text-emerald-700">{m.total_amount} ₽</div>
+                              {missedTotal > 0 && <div className="text-[11px] text-amber-500 font-semibold">упущено +{missedTotal} ₽</div>}
+                            </div>
+                          )}
                         </button>
+
+                        {(crossList.length > 0 || srvList.length > 0) && !isExpanded && (
+                          <div className="flex flex-wrap gap-1 pt-0.5">
+                            {crossList.map((c, cIdx) => (
+                              <span key={`m-c-${cIdx}`} data-picked="true" className="px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-700 text-[11px] font-semibold">
+                                {c.name} ✅
+                              </span>
+                            ))}
+                            {srvList.map((s, sIdx) => (
+                              <span key={`m-s-${sIdx}`} data-picked="true" className="px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-700 text-[11px] font-semibold">
+                                {s.name} ✅
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
                         {isExpanded && (
-                          <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
-                            <button onClick={() => handleEditMeeting(m)} className="flex-1 py-2 rounded-xl border border-indigo-200 text-indigo-600 text-xs font-bold">Редактировать</button>
-                            <button onClick={() => handleCopyMeeting(m)} className="flex-1 py-2 rounded-xl bg-[#4F46E5] text-white text-xs font-bold">Копировать</button>
-                            <button onClick={() => handleDeleteOwnMeeting(m.id)} className="px-3 py-2 rounded-xl bg-red-50 text-red-500 text-xs font-bold">✕</button>
+                          <div className="space-y-2.5 pt-2 border-t border-gray-100">
+                            <div className="bg-gray-50 rounded-2xl p-3 text-xs font-medium text-gray-800 whitespace-pre-line leading-relaxed border border-gray-100">
+                              {formattedReport}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button onClick={() => handleEditMeeting(m)} className="flex-1 py-2 rounded-xl border border-indigo-200 text-indigo-600 text-xs font-bold">Редактировать</button>
+                              <button onClick={() => handleCopyMeeting(m)} className="flex-1 py-2 rounded-xl bg-[#4F46E5] text-white text-xs font-bold">Копировать</button>
+                              <button onClick={() => handleDeleteOwnMeeting(m.id)} className="px-3 py-2 rounded-xl bg-red-50 text-red-500 text-xs font-bold">✕</button>
+                            </div>
                           </div>
                         )}
                       </div>
@@ -848,17 +976,6 @@ export default function SalesTrackerApp() {
                   })}
                 </div>
               )}
-            </div>
-
-            <div className="space-y-2.5 pt-2">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-sm text-gray-500">Сумма:</span>
-                <span className="text-2xl font-extrabold text-[#15803D]">{calcResult.total.toLocaleString('ru-RU')} ₽</span>
-              </div>
-              <button onClick={handleSaveMeeting} disabled={!selectedMain || (selectedMain.show_mp && mpInstalled === null)}
-                className={`w-full py-3.5 rounded-2xl font-bold text-sm transition ${!selectedMain || (selectedMain.show_mp && mpInstalled === null) ? 'bg-gray-200 text-gray-500' : 'bg-[#4F46E5] text-white shadow-md hover:bg-indigo-700'}`}>
-                {!selectedMain ? 'Выберите продукт' : selectedMain.show_mp && mpInstalled === null ? 'Отметьте установку МП' : 'Сохранить встречу'}
-              </button>
             </div>
           </main>
         )}
@@ -1115,6 +1232,13 @@ export default function SalesTrackerApp() {
               ))}
             </div>
           </div>
+        </div>
+      )}
+
+      {copyToastMessage && (
+        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-gray-900 text-white text-xs font-bold shadow-2xl border border-white/10 flex items-center gap-2 animate-fade-in">
+          <span className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[11px]">✓</span>
+          <span>{copyToastMessage}</span>
         </div>
       )}
 

@@ -229,18 +229,60 @@ html.dark [class*="bg-white"] {
 }
 
 [data-theme="dark"] [class*="bg-indigo-50"],
-[data-theme="dark"] [class*="bg-emerald-50"],
-[data-theme="dark"] [class*="bg-amber-50"],
-[data-theme="dark"] [class*="bg-red-50"],
 [data-theme="dark"] [class*="bg-sky-50"],
 html.dark [class*="bg-indigo-50"],
-html.dark [class*="bg-emerald-50"],
-html.dark [class*="bg-amber-50"],
-html.dark [class*="bg-red-50"],
 html.dark [class*="bg-sky-50"] {
   background-color: rgba(129, 140, 248, 0.16) !important;
   color: #e0e7ff !important;
-  border-color: rgba(129, 140, 248, 0.35) !important;
+  border-color: rgba(129, 140, 248, 0.45) !important;
+}
+
+[data-theme="dark"] [class*="bg-emerald-50"],
+[data-theme="dark"] button[class*="bg-emerald-50"],
+[data-theme="dark"] [data-picked="true"],
+[data-theme="dark"] [data-picked="positive"],
+html.dark [class*="bg-emerald-50"],
+html.dark button[class*="bg-emerald-50"],
+html.dark [data-picked="true"],
+html.dark [data-picked="positive"] {
+  background: rgba(16, 185, 129, 0.22) !important;
+  background-color: rgba(16, 185, 129, 0.22) !important;
+  color: #6ee7b7 !important;
+  border-color: #10b981 !important;
+}
+
+[data-theme="dark"] [data-picked="true"] span,
+[data-theme="dark"] [data-picked="positive"] span,
+html.dark [data-picked="true"] span,
+html.dark [data-picked="positive"] span {
+  color: #a7f3d0 !important;
+}
+
+[data-theme="dark"] [class*="bg-red-50"],
+[data-theme="dark"] button[class*="bg-red-50"],
+[data-theme="dark"] [data-picked="negative"],
+html.dark [class*="bg-red-50"],
+html.dark button[class*="bg-red-50"],
+html.dark [data-picked="negative"] {
+  background: rgba(239, 68, 68, 0.22) !important;
+  background-color: rgba(239, 68, 68, 0.22) !important;
+  color: #fca5a5 !important;
+  border-color: #ef4444 !important;
+}
+
+[data-theme="dark"] [class*="bg-amber-50"],
+html.dark [class*="bg-amber-50"] {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+  color: #fde68a !important;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+}
+
+[data-theme="dark"] [data-picked="segment"],
+html.dark [data-picked="segment"] {
+  background: rgba(99, 102, 241, 0.28) !important;
+  background-color: rgba(99, 102, 241, 0.28) !important;
+  color: #ffffff !important;
+  border-color: #818cf8 !important;
 }
 
 [data-theme="dark"] tr,
