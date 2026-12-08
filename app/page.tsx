@@ -810,6 +810,15 @@ export default function SalesTrackerApp() {
                           type="button"
                           data-picked={mpInstalled === true ? 'positive' : undefined}
                           onClick={() => setMpInstalled(true)}
+                          style={
+                            mpInstalled === true
+                              ? {
+                                  backgroundColor: darkTheme ? 'rgba(16, 185, 129, 0.28)' : '#ecfdf5',
+                                  borderColor: '#10b981',
+                                  color: darkTheme ? '#6ee7b7' : '#047857',
+                                }
+                              : undefined
+                          }
                           className={`py-2 rounded-xl text-xs font-semibold border transition ${mpInstalled === true ? 'bg-emerald-50 border-emerald-600 text-emerald-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
                         >
                           {mpInstalled === true ? '✓ Установил' : 'Установил'}
@@ -818,6 +827,15 @@ export default function SalesTrackerApp() {
                           type="button"
                           data-picked={mpInstalled === false ? 'negative' : undefined}
                           onClick={() => setMpInstalled(false)}
+                          style={
+                            mpInstalled === false
+                              ? {
+                                  backgroundColor: darkTheme ? 'rgba(239, 68, 68, 0.28)' : '#fef2f2',
+                                  borderColor: '#ef4444',
+                                  color: darkTheme ? '#fca5a5' : '#b91c1c',
+                                }
+                              : undefined
+                          }
                           className={`py-2 rounded-xl text-xs font-semibold border transition ${mpInstalled === false ? 'bg-red-50 border-red-500 text-red-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
                         >
                           {mpInstalled === false ? '✕ Не установил' : 'Не установил'}
@@ -835,6 +853,15 @@ export default function SalesTrackerApp() {
                         type="button"
                         data-picked={comboApproved === true ? 'positive' : undefined}
                         onClick={() => setComboApproved(true)}
+                        style={
+                          comboApproved === true
+                            ? {
+                                backgroundColor: darkTheme ? 'rgba(16, 185, 129, 0.28)' : '#ecfdf5',
+                                borderColor: '#10b981',
+                                color: darkTheme ? '#6ee7b7' : '#047857',
+                              }
+                            : undefined
+                        }
                         className={`py-2 rounded-xl text-xs font-semibold border transition ${comboApproved === true ? 'bg-emerald-50 border-emerald-600 text-emerald-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
                       >
                         {comboApproved === true ? '✓ Одобрили' : 'Одобрили'}
@@ -843,6 +870,15 @@ export default function SalesTrackerApp() {
                         type="button"
                         data-picked={comboApproved === false ? 'negative' : undefined}
                         onClick={() => setComboApproved(false)}
+                        style={
+                          comboApproved === false
+                            ? {
+                                backgroundColor: darkTheme ? 'rgba(239, 68, 68, 0.28)' : '#fef2f2',
+                                borderColor: '#ef4444',
+                                color: darkTheme ? '#fca5a5' : '#b91c1c',
+                              }
+                            : undefined
+                        }
                         className={`py-2 rounded-xl text-xs font-semibold border transition ${comboApproved === false ? 'bg-red-50 border-red-500 text-red-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
                       >
                         {comboApproved === false ? '✕ Не одобрили' : 'Не одобрили'}
@@ -858,6 +894,15 @@ export default function SalesTrackerApp() {
                       type="button"
                       data-picked={isPensioner === true ? 'positive' : undefined}
                       onClick={() => setIsPensioner(true)}
+                      style={
+                        isPensioner === true
+                          ? {
+                              backgroundColor: darkTheme ? 'rgba(16, 185, 129, 0.28)' : '#ecfdf5',
+                              borderColor: '#10b981',
+                              color: darkTheme ? '#6ee7b7' : '#047857',
+                            }
+                          : undefined
+                      }
                       className={`py-2 rounded-xl text-xs font-semibold border transition ${isPensioner === true ? 'bg-emerald-50 border-emerald-600 text-emerald-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
                     >
                       {isPensioner === true ? '✓ Да' : 'Да'}
@@ -866,6 +911,15 @@ export default function SalesTrackerApp() {
                       type="button"
                       data-picked={isPensioner === false ? 'negative' : undefined}
                       onClick={() => setIsPensioner(false)}
+                      style={
+                        isPensioner === false
+                          ? {
+                              backgroundColor: darkTheme ? 'rgba(239, 68, 68, 0.28)' : '#fef2f2',
+                              borderColor: '#ef4444',
+                              color: darkTheme ? '#fca5a5' : '#b91c1c',
+                            }
+                          : undefined
+                      }
                       className={`py-2 rounded-xl text-xs font-semibold border transition ${isPensioner === false ? 'bg-red-50 border-red-500 text-red-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
                     >
                       {isPensioner === false ? '✕ Нет' : 'Нет'}
