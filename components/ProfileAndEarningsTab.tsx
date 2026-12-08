@@ -153,11 +153,11 @@ export function ProfileAndEarningsTab({
     const { error } = await supabase.from('profiles').update({ metro: clean || null }).eq('id', profile.id);
     setSavingMetro(false);
     if (error) {
-      showToast('Ошибка сохранения метро');
+      showToast('Ошибка сохранения населенного пункта');
       return;
     }
     setEditingMetro(false);
-    showToast(clean ? 'Метро сохранено' : 'Метро убрано');
+    showToast(clean ? 'Населенный пункт сохранён' : 'Населенный пункт убран');
     onProfileUpdated?.({ metro: clean || null });
   };
 
@@ -226,7 +226,7 @@ export function ProfileAndEarningsTab({
               <div>
                 <h2 className="text-xl font-extrabold text-gray-900">{profile?.full_name || 'Сотрудник'}</h2>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  {profile?.role || 'agent'} {profile?.lc_name ? `· ${profile.lc_name}` : ''}
+                  {profile?.role || 'agent'} {(profile?.company || profile?.lc_name) ? `· ${profile.company || profile.lc_name}` : ''}
                 </p>
               </div>
 
@@ -241,7 +241,7 @@ export function ProfileAndEarningsTab({
                     className="px-3 py-1.5 rounded-full bg-gray-50 hover:bg-gray-100 border border-gray-200 text-xs font-bold text-gray-700 inline-flex items-center gap-1.5"
                   >
                     <MapPin className="w-3.5 h-3.5 text-gray-400" />
-                    <span>{profile?.metro ? `м. ${profile.metro}` : 'Указать ближайшее метро'}</span>
+                    <span>{profile?.metro ? profile.metro : 'Указать Населенный пункт'}</span>
                   </button>
                 ) : (
                   <div className="flex items-center gap-2 flex-wrap w-full bg-gray-50 p-2.5 rounded-2xl border border-gray-200">
@@ -249,7 +249,7 @@ export function ProfileAndEarningsTab({
                       type="text"
                       value={metroInput}
                       onChange={(e) => setMetroInput(e.target.value)}
-                      placeholder="Например, Автозаводская"
+                      placeholder="Например, Москва"
                       className="flex-1 min-w-36 bg-white border border-gray-200 rounded-xl px-3 py-1.5 text-xs font-bold"
                     />
                     <button

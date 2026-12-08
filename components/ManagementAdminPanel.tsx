@@ -277,7 +277,7 @@ export function ManagementAdminPanel({
       (u) =>
         String(u.full_name || '').toLowerCase().includes(q) ||
         String(u.role || '').toLowerCase().includes(q) ||
-        String(u.lc_name || '').toLowerCase().includes(q)
+        String(u.company || u.lc_name || '').toLowerCase().includes(q)
     );
   }, [profiles, userSearch]);
 
@@ -662,7 +662,7 @@ export function ManagementAdminPanel({
                 <div>
                   <div className="font-extrabold text-xs text-gray-900">{emp.full_name}</div>
                   <div className="text-[11px] text-gray-400">
-                    Роль: {emp.role || 'agent'} {emp.lc_name ? `· ${emp.lc_name}` : ''}
+                    Роль: {emp.role || 'agent'} {(emp.company || emp.lc_name) ? `· ${emp.company || emp.lc_name}` : ''}
                   </div>
                 </div>
                 <button

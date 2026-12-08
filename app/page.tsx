@@ -556,9 +556,11 @@ export default function SalesTrackerApp() {
 
       <header className="md:hidden sticky top-0 z-30 bg-white/95 backdrop-blur px-4 py-3 border-b border-gray-100 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-full bg-[#4F46E5] text-white font-bold text-sm flex items-center justify-center">{getInitials(profile?.full_name)}</div>
+          <div className="w-9 h-9 rounded-xl bg-[#4F46E5] text-white font-bold text-sm flex items-center justify-center shrink-0">
+            <Activity className="w-5 h-5 stroke-[2.4]" />
+          </div>
           <div>
-            <div className="font-bold text-sm text-gray-900 leading-tight">{profile?.full_name || 'Сотрудник'}</div>
+            <div className="font-extrabold text-sm text-gray-900 leading-tight">{profile?.full_name || 'PulseSale'}</div>
             <div className="text-xs text-gray-500">{profile?.position_title || 'Специалист'}</div>
           </div>
         </div>

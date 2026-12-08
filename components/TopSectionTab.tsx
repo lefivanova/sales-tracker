@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Award, Flame, Eye, EyeOff, ChevronDown } from 'lucide-react';
-import { computeUserAchievements, evaluatePlanForMeetings, getInitials } from '@/lib/trackerConfig';
+import { computeUserAchievements, evaluatePlanForMeetings, getInitials, COMPANIES } from '@/lib/trackerConfig';
 
 function calcPlanPoints(fact, base, plan) {
   const target = Number(plan.target_value || 0);
@@ -67,15 +67,19 @@ export function TopSectionTab({
   );
 
   const lcList = useMemo(() => {
-    const set = new Set<string>();
+    const set = new Set<string>(COMPANIES);
     for (const u of activeUsers) {
-      if (u.lc_name) set.add(String(u.lc_name));
+      const comp = u.company || u.lc_name;
+      if (comp) set.add(String(comp));
     }
-    return [...set].sort();
+    return [...set];
   }, [activeUsers]);
 
   const visibleUsers = useMemo(
-    () => (selectedLc ? activeUsers.filter((u) => u.lc_name === selectedLc) : activeUsers),
+    () =>
+      selectedLc
+        ? activeUsers.filter((u) => (u.company || u.lc_name) === selectedLc)
+        : activeUsers,
     [activeUsers, selectedLc]
   );
 
@@ -248,7 +252,7 @@ export function TopSectionTab({
               onChange={(e) => setSelectedLc(e.target.value)}
               className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-700"
             >
-              <option value="">Все ЛЦ</option>
+              <option value="">Все компании</option>
               {lcList.map((lc) => (
                 <option key={lc} value={lc}>{lc}</option>
               ))}
