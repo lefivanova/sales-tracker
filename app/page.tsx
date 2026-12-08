@@ -8,7 +8,8 @@ import {
 import { supabase } from '@/lib/supabase';
 import {
   isItemAllowedForMain, isItemFocusForMain, calculateMissedAndPotential,
-  getInitials, REACTION_EMOJIS, DEFAULT_GLOBAL_PLANS, normalizeRole, formatMeetingReportText
+  getInitials, REACTION_EMOJIS, DEFAULT_GLOBAL_PLANS, normalizeRole, formatMeetingReportText,
+  isComboTriggerCrossProduct
 } from '@/lib/trackerConfig';
 import AdminModal from '@/components/AdminModal';
 import TeamReportView from '@/components/TeamReportView';
@@ -281,7 +282,7 @@ export default function SalesTrackerApp() {
     } else {
       const v = item.variants?.[0] || { label: 'Стандарт', price: 0 };
       setSelectedCross((prev) => [...prev, { id: item.id, external_id: item.external_id, name: item.name, variant: v.label, price: Number(v.price || 0) }]);
-      if (item.external_id === 204 || item.name.toLowerCase().includes('кредитный лимит')) {
+      if (isComboTriggerCrossProduct(item)) {
         setComboApproved(true);
       }
     }
@@ -302,19 +303,33 @@ export default function SalesTrackerApp() {
     }
   };
 
+  const hasComboOptionForMain = useMemo(() => {
+    if (!selectedMain || !selectedMain.show_cross) return false;
+    return catalog.some(
+      (c) =>
+        c.is_active &&
+        c.category === 'cross' &&
+        isItemAllowedForMain(c, selectedMain) &&
+        isComboTriggerCrossProduct(c)
+    );
+  }, [selectedMain, catalog]);
+
   const handleSaveMeeting = async () => {
     if (!activeMainObject || !session) return;
     if (activeMainObject.show_mp && mpInstalled === null) return;
+    if (hasComboOptionForMain && comboApproved === null) return;
+    if (isPensioner === null) return;
     const tags: string[] = [];
     if (mpInstalled) tags.push('МП');
     if (activeMainObject.name.includes('Х5')) tags.push('Х5');
-    if (comboApproved) tags.push('Комбо');
+    if (hasComboOptionForMain && comboApproved) tags.push('Комбо');
     const nowTime = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
     const payload = {
       user_id: session.user.id, meeting_date: targetDateStr, meeting_time: nowTime,
       main_product: activeMainObject, cross_products: selectedCross, services: selectedServices,
       missed_items: calcResult.missed, mp_platform: activeMainObject.show_mp ? mpPlatform : null,
-      mp_installed: activeMainObject.show_mp ? mpInstalled : null, combo_approved: comboApproved,
+      mp_installed: activeMainObject.show_mp ? mpInstalled : null,
+      combo_approved: hasComboOptionForMain ? comboApproved : null,
       is_pensioner: isPensioner, total_amount: calcResult.total, potential_amount: calcResult.potential, tags
     };
     const { error } = editingMeetingId
@@ -812,29 +827,31 @@ export default function SalesTrackerApp() {
                   </div>
                 )}
 
-                <div className="py-3.5 flex items-center justify-between gap-2">
-                  <span className="font-bold text-sm text-gray-900 flex items-center gap-1.5"><span className="text-gray-400">+</span> Комбо</span>
-                  <div className="grid grid-cols-2 gap-1.5 w-52 sm:w-64">
-                    <button
-                      type="button"
-                      data-picked={comboApproved === true ? 'positive' : undefined}
-                      onClick={() => setComboApproved(true)}
-                      className={`py-2 rounded-xl text-xs font-semibold border transition ${comboApproved === true ? 'bg-emerald-50 border-emerald-600 text-emerald-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
-                    >
-                      {comboApproved === true ? '✓ Одобрили' : 'Одобрили'}
-                    </button>
-                    <button
-                      type="button"
-                      data-picked={comboApproved === false ? 'negative' : undefined}
-                      onClick={() => setComboApproved(false)}
-                      className={`py-2 rounded-xl text-xs font-semibold border transition ${comboApproved === false ? 'bg-red-50 border-red-500 text-red-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
-                    >
-                      {comboApproved === false ? '✕ Не одобрили' : 'Не одобрили'}
-                    </button>
+                {hasComboOptionForMain && (
+                  <div className="py-3.5 flex items-center justify-between gap-2">
+                    <span className="font-bold text-sm text-gray-900 flex items-center gap-1.5"><span className="text-gray-400">+</span> Комбо</span>
+                    <div className="grid grid-cols-2 gap-1.5 w-52 sm:w-64">
+                      <button
+                        type="button"
+                        data-picked={comboApproved === true ? 'positive' : undefined}
+                        onClick={() => setComboApproved(true)}
+                        className={`py-2 rounded-xl text-xs font-semibold border transition ${comboApproved === true ? 'bg-emerald-50 border-emerald-600 text-emerald-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
+                      >
+                        {comboApproved === true ? '✓ Одобрили' : 'Одобрили'}
+                      </button>
+                      <button
+                        type="button"
+                        data-picked={comboApproved === false ? 'negative' : undefined}
+                        onClick={() => setComboApproved(false)}
+                        className={`py-2 rounded-xl text-xs font-semibold border transition ${comboApproved === false ? 'bg-red-50 border-red-500 text-red-700' : 'bg-gray-100 border-transparent text-gray-700'}`}
+                      >
+                        {comboApproved === false ? '✕ Не одобрили' : 'Не одобрили'}
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
 
-                <div className="pt-3.5 flex items-center justify-between gap-2">
+                <div className={`${selectedMain.show_mp || hasComboOptionForMain ? 'pt-3.5' : ''} flex items-center justify-between gap-2`}>
                   <span className="font-bold text-sm text-gray-900 flex items-center gap-1.5"><User className="w-4 h-4 text-gray-400" /> Пенсионер</span>
                   <div className="grid grid-cols-2 gap-1.5 w-52 sm:w-64">
                     <button
@@ -904,9 +921,32 @@ export default function SalesTrackerApp() {
                   <span className="text-2xl font-extrabold text-[#15803D]">{calcResult.total.toLocaleString('ru-RU')} ₽</span>
                 </div>
               )}
-              <button onClick={handleSaveMeeting} disabled={!selectedMain || (selectedMain.show_mp && mpInstalled === null)}
-                className={`w-full py-3.5 rounded-2xl font-bold text-sm transition ${!selectedMain || (selectedMain.show_mp && mpInstalled === null) ? 'bg-gray-200 text-gray-500' : 'bg-[#4F46E5] text-white shadow-md hover:bg-indigo-700'}`}>
-                {!selectedMain ? 'Выберите продукт' : selectedMain.show_mp && mpInstalled === null ? 'Отметьте установку МП' : 'Сохранить встречу'}
+              <button
+                onClick={handleSaveMeeting}
+                disabled={
+                  !selectedMain ||
+                  (selectedMain.show_mp && mpInstalled === null) ||
+                  (hasComboOptionForMain && comboApproved === null) ||
+                  isPensioner === null
+                }
+                className={`w-full py-3.5 rounded-2xl font-bold text-sm transition ${
+                  !selectedMain ||
+                  (selectedMain.show_mp && mpInstalled === null) ||
+                  (hasComboOptionForMain && comboApproved === null) ||
+                  isPensioner === null
+                    ? 'bg-gray-200 text-gray-500'
+                    : 'bg-[#4F46E5] text-white shadow-md hover:bg-indigo-700'
+                }`}
+              >
+                {!selectedMain
+                  ? 'Выберите продукт'
+                  : selectedMain.show_mp && mpInstalled === null
+                  ? 'Отметьте установку МП'
+                  : hasComboOptionForMain && comboApproved === null
+                  ? 'Отметьте решение по Комбо'
+                  : isPensioner === null
+                  ? 'Отметьте статус пенсионера'
+                  : 'Сохранить встречу'}
               </button>
             </div>
 
