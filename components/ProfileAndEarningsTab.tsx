@@ -2,7 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import { Award, MapPin, Flame, Wallet, ChevronDown, Calendar } from 'lucide-react';
-import { computeUserAchievements, getInitials } from '@/lib/trackerConfig';
+import {
+  computeUserAchievements,
+  getInitials,
+  isCompactedSummaryMeeting,
+  getMeetingCountValue,
+} from '@/lib/trackerConfig';
 import { supabase } from '@/lib/supabase';
 
 const PERIODS = [
@@ -101,6 +106,29 @@ export function ProfileAndEarningsTab({
     };
 
     for (const m of periodMeetings) {
+      if (isCompactedSummaryMeeting(m)) {
+        mainTotal += Number(m.main_product?.main_total || 0);
+        crossTotal += Number(m.main_product?.cross_total || 0);
+        serviceTotal += Number(m.main_product?.service_total || 0);
+        const pCounts = m.main_product?.product_counts || {};
+        const pAmounts = m.main_product?.product_amounts || {};
+        for (const [prodName, amt] of Object.entries(pAmounts)) {
+          const cnt = Number(pCounts[prodName] || 1);
+          if (!mainMap.has(prodName)) {
+            mainMap.set(prodName, {
+              key: prodName,
+              name: `${prodName} (архив)`,
+              count: 0,
+              amount: 0,
+              entries: [],
+            });
+          }
+          const entry = mainMap.get(prodName);
+          entry.count += cnt;
+          entry.amount += Number(amt || 0);
+        }
+        continue;
+      }
       if (m.main_product?.name) {
         const amt = Number(m.main_product.price || 0);
         mainTotal += amt;
@@ -173,7 +201,10 @@ export function ProfileAndEarningsTab({
     onProfileUpdated?.({ avatar_badge: badgeId });
   };
 
-  const monthMeetingsCount = myAllMeetings.filter((m) => m.meeting_date?.startsWith(monthPrefix)).length;
+  const monthMeetingsCount = myAllMeetings
+    .filter((m) => m.meeting_date?.startsWith(monthPrefix))
+    .reduce((acc, m) => acc + getMeetingCountValue(m), 0);
+  const periodMeetingsCount = periodMeetings.reduce((acc, m) => acc + getMeetingCountValue(m), 0);
   const monthIncomeSum = myAllMeetings
     .filter((m) => m.meeting_date?.startsWith(monthPrefix))
     .reduce((acc, m) => acc + Number(m.total_amount || 0), 0);
@@ -373,7 +404,7 @@ export function ProfileAndEarningsTab({
                 {breakdown.finalSum.toLocaleString('ru-RU')} ₽
               </div>
               <div className="text-[11px] text-gray-400 mt-0.5">
-                {periodMeetings.length} встреч {taxDeduction ? '· с учётом −13% НДФЛ' : ''}
+                {periodMeetingsCount} встреч {taxDeduction ? '· с учётом −13% НДФЛ' : ''}
               </div>
             </div>
             <Wallet className="w-8 h-8 text-indigo-400 shrink-0" />

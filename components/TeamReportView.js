@@ -18,7 +18,13 @@ import {
   AlertCircle,
   Activity,
 } from 'lucide-react';
-import { DEFAULT_GLOBAL_PLANS, evaluatePlanForMeetings, COMPANIES } from '@/lib/trackerConfig';
+import {
+  DEFAULT_GLOBAL_PLANS,
+  evaluatePlanForMeetings,
+  COMPANIES,
+  isCompactedSummaryMeeting,
+  getMeetingCountValue,
+} from '@/lib/trackerConfig';
 
 export default function TeamReportView({
   profiles,
@@ -58,6 +64,7 @@ export default function TeamReportView({
       if (c?.name) namesSet.add(String(c.name));
     }
     for (const m of meetings || []) {
+      if (isCompactedSummaryMeeting(m)) continue;
       if (m.main_product?.name) namesSet.add(String(m.main_product.name));
       for (const cr of m.cross_products || []) {
         if (cr?.name) namesSet.add(String(cr.name));
@@ -143,6 +150,17 @@ export default function TeamReportView({
     } else if (id === 'month') {
       setDateFrom(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`);
       setDateTo(toStr);
+    } else if (id === 'prev_month') {
+      const prevFirst = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const prevLast = new Date(now.getFullYear(), now.getMonth(), 0);
+      setDateFrom(
+        `${prevFirst.getFullYear()}-${String(prevFirst.getMonth() + 1).padStart(2, '0')}-01`
+      );
+      setDateTo(
+        `${prevLast.getFullYear()}-${String(prevLast.getMonth() + 1).padStart(2, '0')}-${String(
+          prevLast.getDate()
+        ).padStart(2, '0')}`
+      );
     }
     setShowDatePicker(false);
   };
@@ -154,6 +172,7 @@ export default function TeamReportView({
     '4days': '4 дня',
     week: 'Неделя',
     month: 'Текущий месяц',
+    prev_month: 'Прошлый месяц (архив)',
   };
 
   const teamleadsList = useMemo(() => {
@@ -242,12 +261,21 @@ export default function TeamReportView({
       .map((g) => {
         const gMeetings = filteredMeetings.filter((m) => g.userIds.has(m.user_id));
         const total_sum = gMeetings.reduce((a, m) => a + Number(m.total_amount || 0), 0);
-        const meetings_cnt = gMeetings.length;
+        const meetings_cnt = gMeetings.reduce((a, m) => a + getMeetingCountValue(m), 0);
 
-        const mpEligible = gMeetings.filter((m) => m.mp_installed !== null);
-        const mpYes = mpEligible.filter((m) => m.mp_installed === true);
+        let mpEligibleCnt = 0;
+        let mpYesCnt = 0;
+        for (const m of gMeetings) {
+          if (isCompactedSummaryMeeting(m)) {
+            mpEligibleCnt += Number(m.main_product?.mp_eligible || 0);
+            mpYesCnt += Number(m.main_product?.mp_yes || 0);
+          } else if (m.mp_installed !== null) {
+            mpEligibleCnt += 1;
+            if (m.mp_installed === true) mpYesCnt += 1;
+          }
+        }
         const mp_conv =
-          mpEligible.length > 0 ? Math.round((mpYes.length / mpEligible.length) * 100) : 0;
+          mpEligibleCnt > 0 ? Math.round((mpYesCnt / mpEligibleCnt) * 100) : 0;
 
         const rowObj = {
           name: g.name,
@@ -263,24 +291,28 @@ export default function TeamReportView({
 
         for (const prodName of dynamicProductNames) {
           const lower = prodName.toLowerCase();
-          const cnt = gMeetings.filter((m) => {
+          const cnt = gMeetings.reduce((acc, m) => {
+            if (isCompactedSummaryMeeting(m)) {
+              const pCounts = m.main_product?.product_counts || {};
+              return acc + Number(pCounts[lower] ?? pCounts[prodName] ?? 0);
+            }
             if (m.main_product?.name && String(m.main_product.name).toLowerCase() === lower) {
-              return true;
+              return acc + 1;
             }
             if (
               (m.cross_products || []).some(
                 (c) => c?.name && String(c.name).toLowerCase() === lower
               )
             ) {
-              return true;
+              return acc + 1;
             }
             if (
               (m.services || []).some((s) => s?.name && String(s.name).toLowerCase() === lower)
             ) {
-              return true;
+              return acc + 1;
             }
-            return false;
-          }).length;
+            return acc;
+          }, 0);
           rowObj[`prod__${prodName}`] = cnt;
         }
 
@@ -642,6 +674,7 @@ export default function TeamReportView({
                     { id: '4days', label: '4 дня' },
                     { id: 'week', label: 'Неделя' },
                     { id: 'month', label: 'Текущий месяц' },
+                    { id: 'prev_month', label: 'Прошлый месяц (архив)' },
                   ].map((p) => (
                     <button
                       key={p.id}

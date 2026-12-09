@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase';
 import {
   isItemAllowedForMain, isItemFocusForMain, calculateMissedAndPotential,
   getInitials, REACTION_EMOJIS, DEFAULT_GLOBAL_PLANS, normalizeRole, formatMeetingReportText,
-  isComboTriggerCrossProduct
+  isComboTriggerCrossProduct, isCompactedSummaryMeeting, buildMonthlyCompactedRecords
 } from '@/lib/trackerConfig';
 import AdminModal from '@/components/AdminModal';
 import TeamReportView from '@/components/TeamReportView';
@@ -148,7 +148,59 @@ export default function SalesTrackerApp() {
     if (pRes.data) setProfile(applyOverride(pRes.data));
     if (allPRes.data) setProfiles(allPRes.data.map(applyOverride));
     if (catRes.data) setCatalog(catRes.data);
-    if (mRes.data) setMeetings(mRes.data);
+    let loadedMeetings = mRes.data || [];
+    const activePlansForCompact =
+      plansRes.data && plansRes.data.length > 0 ? plansRes.data : DEFAULT_GLOBAL_PLANS;
+
+    // Автоматическая свёртка детальных встреч прошлых месяцев (начиная с 5-го числа текущего месяца)
+    const nowDay = new Date();
+    const currentMonthPrefix = `${nowDay.getFullYear()}-${String(nowDay.getMonth() + 1).padStart(2, '0')}`;
+    const updatedUserRole = normalizeRole(pRes.data?.role);
+    if (
+      nowDay.getDate() >= 5 &&
+      (updatedUserRole === 'admin' || updatedUserRole === 'rn')
+    ) {
+      const pastMonthsWithDetails = Array.from(
+        new Set<string>(
+          loadedMeetings
+            .filter(
+              (m: any) =>
+                m?.meeting_date &&
+                m.meeting_date.slice(0, 7) < currentMonthPrefix &&
+                !isCompactedSummaryMeeting(m)
+            )
+            .map((m: any) => String(m.meeting_date).slice(0, 7))
+        )
+      );
+      for (const pastMonth of pastMonthsWithDetails) {
+        const { summaries, idsToDelete } = buildMonthlyCompactedRecords(
+          loadedMeetings,
+          activePlansForCompact,
+          pastMonth
+        );
+        if (summaries.length > 0 && idsToDelete.length > 0) {
+          const { data: insertedRows, error: insErr } = await supabase
+            .from('meetings')
+            .insert(summaries)
+            .select();
+          if (!insErr) {
+            await supabase.from('meetings').delete().in('id', idsToDelete);
+            await supabase
+              .from('photo_reports')
+              .delete()
+              .gte('report_date', `${pastMonth}-01`)
+              .lte('report_date', `${pastMonth}-31`);
+            const deletedSet = new Set(idsToDelete);
+            loadedMeetings = [
+              ...(insertedRows || summaries),
+              ...loadedMeetings.filter((m: any) => !deletedSet.has(m.id)),
+            ];
+          }
+        }
+      }
+    }
+
+    setMeetings(loadedMeetings);
     if (sRes.data) setShifts(sRes.data);
     if (postRes.data) setPosts(postRes.data);
     if (photoRes.data) setPhotoReports(photoRes.data || []);
@@ -399,6 +451,7 @@ export default function SalesTrackerApp() {
     const prevM = new Date(base.getFullYear(), base.getMonth() - 1, 1);
     const prevMonthPrefix = `${prevM.getFullYear()}-${String(prevM.getMonth() + 1).padStart(2, '0')}`;
     return myMeetings.filter((m) => {
+      if (isCompactedSummaryMeeting(m)) return false;
       if (historyPeriod === 'today') return m.meeting_date === (targetDateStr || todayIso);
       if (historyPeriod === 'yesterday') return m.meeting_date === yestIso;
       if (historyPeriod === 'week') return m.meeting_date >= weekIso;
@@ -1230,7 +1283,11 @@ export default function SalesTrackerApp() {
             {reportSubTab === 'meetings' ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {meetings
-                  .filter((m) => crossEmployeeFilter === 'ALL' || m.user_id === crossEmployeeFilter)
+                  .filter(
+                    (m) =>
+                      !isCompactedSummaryMeeting(m) &&
+                      (crossEmployeeFilter === 'ALL' || m.user_id === crossEmployeeFilter)
+                  )
                   .map((m) => {
                     const author = profiles.find((p) => p.id === m.user_id);
                     const missedSum = (m.missed_items || []).reduce((acc, x) => acc + Number(x.price || 0), 0);

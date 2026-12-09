@@ -3,7 +3,14 @@
 import { useMemo, useState } from 'react';
 import { X, Plus, Trash2, Save, Shield, Package, Users, Calendar, Target } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { DEFAULT_GLOBAL_PLANS, ROLES, COMPANIES, normalizeRole } from '@/lib/trackerConfig';
+import {
+  DEFAULT_GLOBAL_PLANS,
+  ROLES,
+  COMPANIES,
+  normalizeRole,
+  isCompactedSummaryMeeting,
+  buildMonthlyCompactedRecords,
+} from '@/lib/trackerConfig';
 
 export default function AdminModal({
   onClose,
@@ -343,6 +350,64 @@ export default function AdminModal({
     }
     setSavingId(null);
     await onRefreshAll();
+  };
+
+  const [compactingMonth, setCompactingMonth] = useState(false);
+
+  const pastMonthCompactInfo = useMemo(() => {
+    const now = new Date();
+    const curPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const defaultPrevPrefix = `${prevDate.getFullYear()}-${String(
+      prevDate.getMonth() + 1
+    ).padStart(2, '0')}`;
+
+    const detailedPast = (meetings || []).filter(
+      (m) =>
+        m?.meeting_date &&
+        String(m.meeting_date).slice(0, 7) < curPrefix &&
+        !isCompactedSummaryMeeting(m)
+    );
+    const months = Array.from(
+      new Set(detailedPast.map((m) => String(m.meeting_date).slice(0, 7)))
+    ).sort();
+    const archivedCount = (meetings || []).filter((m) => isCompactedSummaryMeeting(m)).length;
+    return {
+      months,
+      defaultPrevPrefix,
+      detailedPastCount: detailedPast.length,
+      archivedCount,
+    };
+  }, [meetings]);
+
+  const handleCompactPastMonths = async () => {
+    if (pastMonthCompactInfo.detailedPastCount === 0) return;
+    setCompactingMonth(true);
+    try {
+      const activePlans =
+        globalPlans && globalPlans.length > 0 ? globalPlans : DEFAULT_GLOBAL_PLANS;
+      for (const monthPrefix of pastMonthCompactInfo.months) {
+        const { summaries, idsToDelete } = buildMonthlyCompactedRecords(
+          meetings,
+          activePlans,
+          monthPrefix
+        );
+        if (summaries.length > 0 && idsToDelete.length > 0) {
+          const { error: insErr } = await supabase.from('meetings').insert(summaries);
+          if (!insErr) {
+            await supabase.from('meetings').delete().in('id', idsToDelete);
+            await supabase
+              .from('photo_reports')
+              .delete()
+              .gte('report_date', `${monthPrefix}-01`)
+              .lte('report_date', `${monthPrefix}-31`);
+          }
+        }
+      }
+      await onRefreshAll();
+    } finally {
+      setCompactingMonth(false);
+    }
   };
 
   const handleDeleteMeeting = async (meetingId) => {
@@ -1112,39 +1177,76 @@ export default function AdminModal({
           )}
 
           {tab === 'meetings' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {meetings.map((m) => {
-                const author = localProfiles.find((p) => p.id === m.user_id);
-                return (
-                  <div
-                    key={m.id}
-                    className="bg-white p-3.5 rounded-2xl shadow-sm flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs text-gray-500">
-                        {author?.full_name || 'Сотрудник'} · {m.meeting_date}
-                      </div>
-                      <div className="font-bold text-sm text-gray-900 truncate">
-                        {m.main_product?.name} ({m.main_product?.variant}) —{' '}
-                        <span className="text-emerald-600">{m.total_amount} ₽</span>
-                      </div>
-                      {m.cross_products?.length > 0 && (
-                        <div className="text-xs text-gray-500 truncate">
-                          Кросс: {m.cross_products.map((c) => c.name).join(', ')}
-                        </div>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteMeeting(m.id)}
-                      className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 shrink-0 transition"
-                      title="Удалить встречу"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+            <div className="space-y-4">
+              <div className="bg-white p-4 rounded-2xl shadow-sm border border-indigo-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="font-bold text-sm text-gray-900">
+                    Архивация прошлых месяцев (оптимизация базы данных)
                   </div>
-                );
-              })}
+                  <div className="text-xs text-gray-500">
+                    Детальные встречи за прошлые месяцы сворачиваются в компактную сводку дашборда (автоматически с 5-го числа каждого месяца или вручную).
+                  </div>
+                  <div className="text-[11px] font-semibold text-indigo-600 pt-0.5">
+                    Детальных записей за прошлые месяцы: {pastMonthCompactInfo.detailedPastCount} шт. · Сводных строк архива в базе: {pastMonthCompactInfo.archivedCount} шт.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={compactingMonth || pastMonthCompactInfo.detailedPastCount === 0}
+                  onClick={handleCompactPastMonths}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-bold transition shrink-0 ${
+                    pastMonthCompactInfo.detailedPastCount === 0
+                      ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                      : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm'
+                  }`}
+                >
+                  {compactingMonth
+                    ? 'Свёртка в архив...'
+                    : pastMonthCompactInfo.detailedPastCount === 0
+                    ? 'Прошлые месяцы уже свёрнуты'
+                    : `Свернуть прошлые месяцы (${pastMonthCompactInfo.detailedPastCount} встр.)`}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {meetings.map((m) => {
+                  const author = localProfiles.find((p) => p.id === m.user_id);
+                  const isArchiveRow = isCompactedSummaryMeeting(m);
+                  return (
+                    <div
+                      key={m.id}
+                      className="bg-white p-3.5 rounded-2xl shadow-sm flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs text-gray-500">
+                          {author?.full_name || 'Сотрудник'} · {m.meeting_date}
+                          {isArchiveRow ? ' · АРХИВ МЕСЯЦА' : ''}
+                        </div>
+                        <div className="font-bold text-sm text-gray-900 truncate">
+                          {m.main_product?.name} (
+                          {isArchiveRow
+                            ? `${m.main_product?.meetings_cnt || 0} встреч`
+                            : m.main_product?.variant}
+                          ) — <span className="text-emerald-600">{m.total_amount} ₽</span>
+                        </div>
+                        {m.cross_products?.length > 0 && (
+                          <div className="text-xs text-gray-500 truncate">
+                            Кросс: {m.cross_products.map((c) => c.name).join(', ')}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMeeting(m.id)}
+                        className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 shrink-0 transition"
+                        title="Удалить запись"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 

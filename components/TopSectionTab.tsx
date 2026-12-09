@@ -2,7 +2,14 @@
 
 import { useMemo, useState } from 'react';
 import { Award, Flame, Eye, EyeOff, ChevronDown } from 'lucide-react';
-import { computeUserAchievements, evaluatePlanForMeetings, getInitials, COMPANIES } from '@/lib/trackerConfig';
+import {
+  computeUserAchievements,
+  evaluatePlanForMeetings,
+  getInitials,
+  COMPANIES,
+  getMeetingCountValue,
+  isCompactedSummaryMeeting,
+} from '@/lib/trackerConfig';
 
 function calcPlanPoints(fact, base, plan) {
   const target = Number(plan.target_value || 0);
@@ -90,11 +97,19 @@ export function TopSectionTab({
       const uMeets = filteredMeetings.filter((m) => m.user_id === u.id);
       const allUserMeets = (meetings || []).filter((m) => m.user_id === u.id);
       const total = uMeets.reduce((acc, m) => acc + Number(m.total_amount || 0), 0);
+      const meetsCount = uMeets.reduce((acc, m) => acc + getMeetingCountValue(m), 0);
       const activeDays = new Set(uMeets.map((m) => m.meeting_date)).size || 1;
       const avgShift = Math.round(total / activeDays);
-      const avgMeet = uMeets.length > 0 ? Math.round(total / uMeets.length) : 0;
+      const avgMeet = meetsCount > 0 ? Math.round(total / meetsCount) : 0;
 
-      const sortedDates = [...new Set(allUserMeets.map((m) => m.meeting_date).filter(Boolean))].sort();
+      const sortedDates = [
+        ...new Set(
+          allUserMeets
+            .filter((m) => !isCompactedSummaryMeeting(m))
+            .map((m) => m.meeting_date)
+            .filter(Boolean)
+        ),
+      ].sort();
       let streak = 0;
       if (sortedDates.length > 0) {
         streak = 1;
@@ -131,7 +146,7 @@ export function TopSectionTab({
 
       return {
         user: u,
-        meetsCount: uMeets.length,
+        meetsCount,
         total,
         avgShift,
         avgMeet,
