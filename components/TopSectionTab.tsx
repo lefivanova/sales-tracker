@@ -6,7 +6,6 @@ import {
   computeUserAchievements,
   evaluatePlanForMeetings,
   getInitials,
-  COMPANIES,
   getMeetingCountValue,
   isCompactedSummaryMeeting,
 } from '@/lib/trackerConfig';
@@ -36,6 +35,7 @@ export function TopSectionTab({
   profiles = [],
   meetings = [],
   plans = [],
+  catalog = [],
   targetDateStr = '',
 }: any) {
   const [subTab, setSubTab] = useState('plans');
@@ -74,19 +74,20 @@ export function TopSectionTab({
   );
 
   const lcList = useMemo(() => {
-    const set = new Set<string>(COMPANIES);
+    const set = new Set<string>();
+    for (const c of catalog || []) {
+      if (c?.category === 'lc' && c.is_active !== false && String(c.name || '').trim()) {
+        set.add(String(c.name).trim());
+      }
+    }
     for (const u of activeUsers) {
-      const comp = u.company || u.lc_name;
-      if (comp) set.add(String(comp));
+      if (u.lc_name) set.add(String(u.lc_name));
     }
     return [...set];
-  }, [activeUsers]);
+  }, [activeUsers, catalog]);
 
   const visibleUsers = useMemo(
-    () =>
-      selectedLc
-        ? activeUsers.filter((u) => (u.company || u.lc_name) === selectedLc)
-        : activeUsers,
+    () => (selectedLc ? activeUsers.filter((u) => u.lc_name === selectedLc) : activeUsers),
     [activeUsers, selectedLc]
   );
 
@@ -267,7 +268,7 @@ export function TopSectionTab({
               onChange={(e) => setSelectedLc(e.target.value)}
               className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-700"
             >
-              <option value="">Все компании</option>
+              <option value="">Все ЛЦ</option>
               {lcList.map((lc) => (
                 <option key={lc} value={lc}>{lc}</option>
               ))}

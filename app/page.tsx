@@ -1239,6 +1239,7 @@ export default function SalesTrackerApp() {
               profiles={profiles}
               meetings={meetings}
               plans={globalPlans.length > 0 ? globalPlans : DEFAULT_GLOBAL_PLANS}
+              catalog={catalog}
               targetDateStr={targetDateStr}
             />
           </main>

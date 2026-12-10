@@ -257,7 +257,7 @@ export function ProfileAndEarningsTab({
               <div>
                 <h2 className="text-xl font-extrabold text-gray-900">{profile?.full_name || 'Сотрудник'}</h2>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  {profile?.role || 'agent'} {(profile?.company || profile?.lc_name) ? `· ${profile.company || profile.lc_name}` : ''}
+                  {profile?.role || 'agent'} {profile?.lc_name ? `· ${profile.lc_name}` : ''}
                 </p>
               </div>
 

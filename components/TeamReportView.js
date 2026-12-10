@@ -21,7 +21,6 @@ import {
 import {
   DEFAULT_GLOBAL_PLANS,
   evaluatePlanForMeetings,
-  COMPANIES,
   isCompactedSummaryMeeting,
   getMeetingCountValue,
 } from '@/lib/trackerConfig';
@@ -61,6 +60,7 @@ export default function TeamReportView({
   const dynamicProductNames = useMemo(() => {
     const namesSet = new Set();
     for (const c of catalog || []) {
+      if (c?.category === 'lc') continue;
       if (c?.name) namesSet.add(String(c.name));
     }
     for (const m of meetings || []) {
@@ -184,11 +184,14 @@ export default function TeamReportView({
   }, [profiles]);
 
   const lcList = useMemo(() => {
+    const fromCatalog = (catalog || [])
+      .filter((c) => c.category === 'lc' && c.is_active !== false && String(c.name || '').trim())
+      .map((c) => String(c.name).trim());
     const fromProfiles = profiles
-      .map((p) => p.company || p.lc_name)
+      .map((p) => String(p.lc_name || '').trim())
       .filter(Boolean);
-    return Array.from(new Set([...COMPANIES, ...fromProfiles]));
-  }, [profiles]);
+    return Array.from(new Set([...fromCatalog, ...fromProfiles]));
+  }, [catalog, profiles]);
 
   const kpiCards = useMemo(() => {
     const monthPrefix = new Date().toISOString().slice(0, 7);
@@ -214,8 +217,8 @@ export default function TeamReportView({
       if (dateTo && m.meeting_date > dateTo) return false;
       const emp = profiles.find((p) => p.id === m.user_id);
       if (!emp) return false;
-      const empCompany = emp.company || emp.lc_name || '';
-      if (selectedLC !== 'ALL' && empCompany !== selectedLC) return false;
+      const empLc = emp.lc_name || '';
+      if (selectedLC !== 'ALL' && empLc !== selectedLC) return false;
       if (
         selectedTeamlead !== 'ALL' &&
         emp.teamlead_name !== selectedTeamlead &&
@@ -234,8 +237,8 @@ export default function TeamReportView({
   const tableRows = useMemo(() => {
     const groups = new Map();
     const filteredProfiles = profiles.filter((p) => {
-      const pCompany = p.company || p.lc_name || '';
-      if (selectedLC !== 'ALL' && pCompany !== selectedLC) return false;
+      const pLc = p.lc_name || '';
+      if (selectedLC !== 'ALL' && pLc !== selectedLC) return false;
       if (
         selectedTeamlead !== 'ALL' &&
         p.teamlead_name !== selectedTeamlead &&
@@ -251,7 +254,7 @@ export default function TeamReportView({
         groupBy === 'teamlead'
           ? emp.teamlead_name || (emp.role !== 'employee' ? emp.full_name : 'Без тимлида')
           : groupBy === 'lc'
-          ? emp.company || emp.lc_name || 'Без компании'
+          ? emp.lc_name || 'Без ЛЦ'
           : emp.full_name;
       if (!groups.has(key)) groups.set(key, { name: key, userIds: new Set() });
       groups.get(key).userIds.add(emp.id);
@@ -574,7 +577,7 @@ export default function TeamReportView({
             <div key={emp.id} className="bg-white rounded-2xl p-4 shadow-sm space-y-1">
               <div className="font-bold text-sm text-gray-900">{emp.full_name}</div>
               <div className="text-xs text-gray-500">
-                {emp.position_title || emp.role}{(emp.company || emp.lc_name) ? ` · ${emp.company || emp.lc_name}` : ''}
+                {emp.position_title || emp.role}{emp.lc_name ? ` · ${emp.lc_name}` : ''}
               </div>
               <div className="text-[11px] text-indigo-600 font-semibold">
                 Тимлид: {emp.teamlead_name || 'Не назначен'}
@@ -645,7 +648,7 @@ export default function TeamReportView({
                     : 'bg-white border-gray-200 text-gray-700'
                 }`}
               >
-                <option value="ALL">Все компании</option>
+                <option value="ALL">Все ЛЦ</option>
                 {lcList.map((lc) => (
                   <option key={lc} value={lc}>
                     {lc}
@@ -811,7 +814,7 @@ export default function TeamReportView({
                     {groupBy === 'teamlead'
                       ? 'Сводная по тимлидам'
                       : groupBy === 'lc'
-                      ? 'Сводная по компаниям'
+                      ? 'Сводная по ЛЦ'
                       : 'Сводная по сотрудникам'}
                   </div>
                   <div className="text-xs text-gray-400 mt-0.5">
@@ -826,7 +829,7 @@ export default function TeamReportView({
               <div className="bg-white p-1 rounded-2xl grid grid-cols-3 max-w-md shadow-sm">
                 {[
                   { id: 'teamlead', label: 'По тимлидам' },
-                  { id: 'lc', label: 'По компаниям' },
+                  { id: 'lc', label: 'По ЛЦ' },
                   { id: 'employee', label: 'По сотрудникам' },
                 ].map((g) => (
                   <button
@@ -874,7 +877,7 @@ export default function TeamReportView({
                       {groupBy === 'teamlead'
                         ? 'Тимлид'
                         : groupBy === 'lc'
-                        ? 'Компания'
+                        ? 'ЛЦ'
                         : 'Сотрудник'}
                     </th>
                     {allColumns
