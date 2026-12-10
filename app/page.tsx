@@ -252,19 +252,29 @@ export default function SalesTrackerApp() {
     return () => subscription.unsubscribe();
   }, []);
 
+  const isForbiddenEmailDomain = (rawEmail: string) => {
+    const normalized = String(rawEmail || '').trim().toLowerCase();
+    return normalized.endsWith('@alfabank.ru') || normalized.includes('@alfabank.ru');
+  };
+
   const handleAuth = async (e) => {
     e.preventDefault();
+    const cleanEmail = String(email || '').trim();
+    if (isForbiddenEmailDomain(cleanEmail)) {
+      alert('Регистрация и вход с корпоративной почты @alfabank.ru запрещены. Пожалуйста, используйте личную почту (например, @yandex.ru, @mail.ru, @gmail.com).');
+      return;
+    }
     if (!pdConsentAccepted) {
       alert('Для входа или регистрации необходимо подтвердить согласие на обработку персональных данных.');
       return;
     }
     if (authMode === 'login') {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
       if (error) alert(error.message);
     } else {
       const { error } = await supabase.auth.signUp({
-        email, password,
-        options: { data: { full_name: fullNameInput || email.split('@')[0], pd_consent_at: new Date().toISOString() } },
+        email: cleanEmail, password,
+        options: { data: { full_name: fullNameInput || cleanEmail.split('@')[0], pd_consent_at: new Date().toISOString() } },
       });
       if (error) alert(error.message);
       else alert('Регистрация успешна! Теперь войдите в аккаунт.');
@@ -492,7 +502,12 @@ export default function SalesTrackerApp() {
             {authMode === 'register' && (
               <input type="text" required placeholder="Фамилия И." value={fullNameInput} onChange={(e) => setFullNameInput(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm" />
             )}
-            <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm" />
+            <input type="email" required placeholder="Личный Email (не @alfabank.ru)" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm" />
+            {isForbiddenEmailDomain(email) && (
+              <p className="text-[11px] text-red-600 font-medium px-1">
+                Использование корпоративной почты @alfabank.ru запрещено. Укажите личный Email.
+              </p>
+            )}
             <input type="password" required placeholder="Пароль" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm" />
             <div className="flex items-start gap-2.5 px-1 pt-0.5 text-left">
               <input
@@ -508,9 +523,9 @@ export default function SalesTrackerApp() {
             </div>
             <button
               type="submit"
-              disabled={!pdConsentAccepted}
+              disabled={!pdConsentAccepted || isForbiddenEmailDomain(email)}
               className={`w-full font-semibold py-3.5 rounded-2xl text-sm shadow-sm transition ${
-                pdConsentAccepted
+                pdConsentAccepted && !isForbiddenEmailDomain(email)
                   ? 'bg-[#4F46E5] text-white hover:bg-indigo-700'
                   : 'bg-gray-200 text-gray-400 cursor-not-allowed'
               }`}
