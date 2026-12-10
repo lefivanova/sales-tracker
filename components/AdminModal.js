@@ -1,7 +1,7 @@
 ﻿'use client';
 
 import { useMemo, useState } from 'react';
-import { X, Plus, Trash2, Save, Shield, Package, Users, Calendar, Target } from 'lucide-react';
+import { X, Plus, Trash2, Save, Shield, Package, Users, Calendar, Target, Award } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import {
   DEFAULT_GLOBAL_PLANS,
@@ -9,6 +9,8 @@ import {
   normalizeRole,
   isCompactedSummaryMeeting,
   buildMonthlyCompactedRecords,
+  ACHIEVEMENT_STAT_OPTIONS,
+  extractAchievementTracksFromCatalog,
 } from '@/lib/trackerConfig';
 
 export default function AdminModal({
@@ -89,12 +91,173 @@ export default function AdminModal({
 
   const allProductNames = Array.from(
     new Set([
-      ...catalog.filter((c) => c.category !== 'lc').map((c) => c.name),
+      ...catalog.filter((c) => c.category !== 'lc' && c.category !== 'achievement').map((c) => c.name),
       'ДК', 'ДК 14-17', 'ДК Нерезидент', 'ДК Only', 'Х5', 'Х5 Нерезидент',
       'КК1', 'КК2', 'RE', 'Семейный', 'СИМ', 'Кредитный лимит', 'Кросс СИМ',
-      'БС (покупка акций от 1000р)', 'Смарт (30+30)', 'Финансовая защита', 'VOC',
+      'БС (покупка акций от 1000р)', 'Смарт (30+30)', 'Финансовая защита', 'VOC', 'Пенсия', 'Розыск Авто', 'Кросс детская',
     ])
   ).filter(Boolean);
+
+  const [achievementsDraft, setAchievementsDraft] = useState(() =>
+    extractAchievementTracksFromCatalog(catalog).map((tr, idx) => ({
+      id: tr.id || `ach_${Date.now()}_${idx}`,
+      db_id: tr.db_id || null,
+      title: tr.title || 'Новое достижение',
+      icon: tr.icon || '🏅',
+      stat: tr.stat || 'product',
+      target_product: tr.target_product || '',
+      unit: tr.unit || 'шт.',
+      desc: tr.desc || '',
+      levels: (tr.levels || []).map((lvl, lIdx) => ({
+        id: lvl.id || `${tr.id || idx}_lvl_${lIdx + 1}`,
+        name: lvl.name || tr.title || 'Уровень',
+        target: Number(lvl.target ?? 10),
+        icon: lvl.icon || tr.icon || '🏅',
+      })),
+    }))
+  );
+  const [savingAchievements, setSavingAchievements] = useState(false);
+
+  const handleAchFieldChange = (trackId, field, value) => {
+    setAchievementsDraft((prev) =>
+      prev.map((tr) => {
+        if (tr.id !== trackId) return tr;
+        const updated = { ...tr, [field]: value };
+        if (field === 'icon') {
+          updated.levels = (tr.levels || []).map((lvl) => ({ ...lvl, icon: value }));
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleAchLevelChange = (trackId, lvlIdx, field, value) => {
+    setAchievementsDraft((prev) =>
+      prev.map((tr) => {
+        if (tr.id !== trackId) return tr;
+        const nextLevels = (tr.levels || []).map((lvl, idx) =>
+          idx === lvlIdx
+            ? { ...lvl, [field]: field === 'target' ? Number(value) : value }
+            : lvl
+        );
+        return { ...tr, levels: nextLevels };
+      })
+    );
+  };
+
+  const handleAddAchLevel = (trackId) => {
+    setAchievementsDraft((prev) =>
+      prev.map((tr) => {
+        if (tr.id !== trackId) return tr;
+        const curLevels = tr.levels || [];
+        const lastTarget = curLevels.length > 0 ? Number(curLevels[curLevels.length - 1].target || 10) : 5;
+        return {
+          ...tr,
+          levels: [
+            ...curLevels,
+            {
+              id: `${tr.id}_lvl_${Date.now()}`,
+              name: `${tr.title} ${curLevels.length + 1}`,
+              target: lastTarget * 2,
+              icon: tr.icon || '🏅',
+            },
+          ],
+        };
+      })
+    );
+  };
+
+  const handleRemoveAchLevel = (trackId, lvlIdx) => {
+    setAchievementsDraft((prev) =>
+      prev.map((tr) => {
+        if (tr.id !== trackId) return tr;
+        if ((tr.levels || []).length <= 1) return tr;
+        return {
+          ...tr,
+          levels: tr.levels.filter((_, idx) => idx !== lvlIdx),
+        };
+      })
+    );
+  };
+
+  const handleAddAchievementTrack = () => {
+    const firstProd = allProductNames[0] || 'Кредитный лимит';
+    const newId = `ach_${Date.now()}`;
+    setAchievementsDraft((prev) => [
+      ...prev,
+      {
+        id: newId,
+        db_id: null,
+        title: `Трек: ${firstProd}`,
+        icon: '🏆',
+        stat: 'product',
+        target_product: firstProd,
+        unit: 'шт.',
+        desc: '',
+        levels: [
+          { id: `${newId}_1`, name: 'Новичок', target: 5, icon: '🏆' },
+          { id: `${newId}_2`, name: 'Профи', target: 15, icon: '🏆' },
+          { id: `${newId}_3`, name: 'Мастер', target: 30, icon: '🏆' },
+        ],
+      },
+    ]);
+  };
+
+  const handleDeleteAchievementTrack = (trackId) => {
+    setAchievementsDraft((prev) => prev.filter((tr) => tr.id !== trackId));
+  };
+
+  const handleSaveAllAchievements = async () => {
+    setSavingAchievements(true);
+    try {
+      const existingAchIds = (catalog || [])
+        .filter((c) => c.category === 'achievement')
+        .map((c) => c.id)
+        .filter(Boolean);
+
+      if (existingAchIds.length > 0) {
+        await supabase.from('catalog_items').delete().in('id', existingAchIds);
+      }
+
+      const rowsToInsert = achievementsDraft.map((tr, idx) => ({
+        category: 'achievement',
+        name: (tr.title || 'Достижение').trim(),
+        variants: [
+          {
+            track_id: tr.id,
+            title: (tr.title || 'Достижение').trim(),
+            icon: tr.icon || '🏅',
+            stat: tr.stat || 'product',
+            target_product: tr.target_product || '',
+            unit: tr.unit || 'шт.',
+            desc: tr.desc || '',
+            levels: (tr.levels || []).map((lvl, lIdx) => ({
+              id: lvl.id || `${tr.id}_lvl_${lIdx + 1}`,
+              name: (lvl.name || tr.title || 'Уровень').trim(),
+              target: Number(lvl.target ?? 1),
+              icon: lvl.icon || tr.icon || '🏅',
+            })),
+          },
+        ],
+        is_active: true,
+        show_cross: false,
+        show_services: false,
+        show_mp: false,
+        allowed_ids: [],
+        allowed_for_main: [],
+        focus_for_main: [],
+        sort_order: 300 + idx,
+      }));
+
+      if (rowsToInsert.length > 0) {
+        await supabase.from('catalog_items').insert(rowsToInsert);
+      }
+      await onRefreshAll();
+      alert('Достижения и треки успешно сохранены!');
+    } finally {
+      setSavingAchievements(false);
+    }
+  };
 
   const handlePlanFieldChange = (planId, field, value) => {
     setPlansDraft((prev) =>
@@ -516,6 +679,17 @@ export default function AdminModal({
                 }`}
               >
                 <Target className="w-3.5 h-3.5" /> Конструктор KPI и % ({plansDraft.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('achievements')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
+                  tab === 'achievements'
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
+              >
+                <Award className="w-3.5 h-3.5" /> Достижения и треки ({achievementsDraft.length})
               </button>
             </>
           )}
@@ -1077,6 +1251,195 @@ export default function AdminModal({
                       </div>
                       </>
                     )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {tab === 'achievements' && (
+            <div className="space-y-4">
+              <div className="bg-white p-4 rounded-2xl shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="font-bold text-sm text-gray-900">
+                    Конструктор достижений и треков (ачивок)
+                  </div>
+                  <div className="text-xs text-gray-500 mt-0.5">
+                    Настройте карточки в блоке «Достижения и треки»: какой показатель или продукт брать и сколько нужно набрать для каждого уровня награды
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleAddAchievementTrack}
+                    className="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold flex items-center gap-1.5 transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Добавить достижение
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveAllAchievements}
+                    disabled={savingAchievements}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    {savingAchievements ? 'Сохранение...' : 'Сохранить достижения'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {achievementsDraft.map((tr) => (
+                  <div
+                    key={tr.id}
+                    className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-6 gap-2.5 flex-1">
+                        <div>
+                          <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">
+                            Иконка (эмодзи)
+                          </div>
+                          <input
+                            type="text"
+                            value={tr.icon || ''}
+                            onChange={(e) => handleAchFieldChange(tr.id, 'icon', e.target.value)}
+                            placeholder="🏅"
+                            className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-base text-center font-bold"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">
+                            Название трека (вверху карточки)
+                          </div>
+                          <input
+                            type="text"
+                            value={tr.title || ''}
+                            onChange={(e) => handleAchFieldChange(tr.id, 'title', e.target.value)}
+                            placeholder="Напр.: Брокерские счета"
+                            className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-900"
+                          />
+                        </div>
+
+                        <div className={tr.stat === 'product' ? 'sm:col-span-1' : 'sm:col-span-3'}>
+                          <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">
+                            Какой показатель считать
+                          </div>
+                          <select
+                            value={tr.stat || 'product'}
+                            onChange={(e) => handleAchFieldChange(tr.id, 'stat', e.target.value)}
+                            className="w-full bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-indigo-700"
+                          >
+                            {ACHIEVEMENT_STAT_OPTIONS.map((opt) => (
+                              <option key={opt.id} value={opt.id}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {tr.stat === 'product' && (
+                          <div className="sm:col-span-2">
+                            <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">
+                              Продукт / услуга из каталога
+                            </div>
+                            <input
+                              type="text"
+                              list={`ach-prod-list-${tr.id}`}
+                              value={tr.target_product || ''}
+                              onChange={(e) =>
+                                handleAchFieldChange(tr.id, 'target_product', e.target.value)
+                              }
+                              placeholder="Выберите или введите название"
+                              className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800"
+                            />
+                            <datalist id={`ach-prod-list-${tr.id}`}>
+                              {allProductNames.map((n) => (
+                                <option key={n} value={n} />
+                              ))}
+                            </datalist>
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAchievementTrack(tr.id)}
+                        className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 transition shrink-0 mt-4"
+                        title="Удалить трек достижения"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-gray-100 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-gray-600">
+                          Уровни ачивки (название звания и сколько нужно набрать):
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleAddAchLevel(tr.id)}
+                          className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-bold flex items-center gap-1 transition"
+                        >
+                          <Plus className="w-3 h-3" /> Добавить уровень
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        {(tr.levels || []).map((lvl, lIdx) => (
+                          <div
+                            key={lvl.id || lIdx}
+                            className="bg-gray-50 border border-gray-200 rounded-xl p-2.5 space-y-2"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] font-extrabold text-indigo-600 uppercase">
+                                Уровень {lIdx + 1}
+                              </span>
+                              {(tr.levels || []).length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveAchLevel(tr.id, lIdx)}
+                                  className="text-gray-400 hover:text-red-600 transition"
+                                  title="Удалить уровень"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                            <div>
+                              <div className="text-[10px] text-gray-400 font-semibold mb-0.5">
+                                Звание (название ачивки)
+                              </div>
+                              <input
+                                type="text"
+                                value={lvl.name || ''}
+                                onChange={(e) =>
+                                  handleAchLevelChange(tr.id, lIdx, 'name', e.target.value)
+                                }
+                                placeholder="Напр.: Брокер"
+                                className="w-full bg-white border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-gray-900"
+                              />
+                            </div>
+                            <div>
+                              <div className="text-[10px] text-gray-400 font-semibold mb-0.5">
+                                Сколько нужно набрать
+                              </div>
+                              <input
+                                type="number"
+                                min="1"
+                                value={lvl.target ?? 1}
+                                onChange={(e) =>
+                                  handleAchLevelChange(tr.id, lIdx, 'target', e.target.value)
+                                }
+                                className="w-full bg-white border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-indigo-700"
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>

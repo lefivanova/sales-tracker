@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Award, MapPin, Flame, Wallet, ChevronDown, Calendar } from 'lucide-react';
 import {
   computeUserAchievements,
+  extractAchievementTracksFromCatalog,
   getInitials,
   isCompactedSummaryMeeting,
   getMeetingCountValue,
@@ -21,6 +22,7 @@ const PERIODS = [
 export function ProfileAndEarningsTab({
   profile,
   meetings = [],
+  catalog = [],
   targetDateStr = '',
   onOpenSchedule,
   onProfileUpdated,
@@ -69,7 +71,14 @@ export function ProfileAndEarningsTab({
   }, [myAllMeetings, period, targetDateStr]);
 
   const monthPrefix = (targetDateStr || new Date().toISOString().slice(0, 10)).slice(0, 7);
-  const tracks = useMemo(() => computeUserAchievements(myAllMeetings, monthPrefix), [myAllMeetings, monthPrefix]);
+  const customAchievementTracks = useMemo(
+    () => extractAchievementTracksFromCatalog(catalog),
+    [catalog]
+  );
+  const tracks = useMemo(
+    () => computeUserAchievements(myAllMeetings, monthPrefix, customAchievementTracks),
+    [myAllMeetings, monthPrefix, customAchievementTracks]
+  );
   const pinnedBadgeId = profile?.avatar_badge || null;
   const pinnedBadge = useMemo(
     () => tracks.flatMap((t) => t.levels || []).find((l) => l.id === pinnedBadgeId) || null,
@@ -505,10 +514,38 @@ export function ProfileAndEarningsTab({
               <div>
                 <div className="font-extrabold text-base text-gray-900">{selectedTrack.title}</div>
                 <div className="text-xs text-gray-500">
-                  Прогресс: {Math.round((selectedTrack.progress || 0) * 100)}%
+                  Набрано: <strong>{selectedTrack.val || 0}</strong> из{' '}
+                  <strong>{(selectedTrack.next || selectedTrack.best || selectedTrack.levels?.[0])?.target || 1}</strong>{' '}
+                  ({Math.round((selectedTrack.progress || 0) * 100)}%)
                 </div>
               </div>
             </div>
+
+            {selectedTrack.levels && selectedTrack.levels.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                {selectedTrack.levels.map((lvl: any) => {
+                  const achieved = Number(selectedTrack.val || 0) >= Number(lvl.target || 0);
+                  return (
+                    <div
+                      key={lvl.id}
+                      className={`flex items-center justify-between px-3 py-2 rounded-2xl text-xs border ${
+                        achieved
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          : 'bg-gray-50 border-gray-100 text-gray-600'
+                      }`}
+                    >
+                      <span className="font-bold flex items-center gap-1.5">
+                        <span>{lvl.icon || selectedTrack.icon || '🏅'}</span>
+                        <span>{lvl.name}</span>
+                      </span>
+                      <span className="font-extrabold">
+                        {achieved ? '✓ ' : ''}Цель: {lvl.target}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             {selectedTrack.best && (
               <button

@@ -60,7 +60,7 @@ export default function TeamReportView({
   const dynamicProductNames = useMemo(() => {
     const namesSet = new Set();
     for (const c of catalog || []) {
-      if (c?.category === 'lc') continue;
+      if (c?.category === 'lc' || c?.category === 'achievement') continue;
       if (c?.name) namesSet.add(String(c.name));
     }
     for (const m of meetings || []) {

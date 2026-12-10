@@ -66,7 +66,7 @@ export function ManagementAdminPanel({
     () =>
       Array.from(
         new Set([
-          ...catalog.filter((c: any) => c.category !== 'lc').map((c: any) => c.name),
+          ...catalog.filter((c: any) => c.category !== 'lc' && c.category !== 'achievement').map((c: any) => c.name),
           'ДК', 'ДК 14-17', 'ДК Нерезидент', 'ДК Only', 'Х5', 'Х5 Нерезидент',
           'КК1', 'КК2', 'RE', 'Семейный', 'СИМ', 'Кредитный лимит', 'Кросс СИМ',
           'БС (покупка акций от 1000р)', 'Смарт (30+30)', 'Финансовая защита', 'VOC',

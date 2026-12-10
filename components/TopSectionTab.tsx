@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Award, Flame, Eye, EyeOff, ChevronDown } from 'lucide-react';
 import {
   computeUserAchievements,
+  extractAchievementTracksFromCatalog,
   evaluatePlanForMeetings,
   getInitials,
   getMeetingCountValue,
@@ -92,6 +93,10 @@ export function TopSectionTab({
   );
 
   const monthPrefix = (targetDateStr || new Date().toISOString().slice(0, 10)).slice(0, 7);
+  const customAchievementTracks = useMemo(
+    () => extractAchievementTracksFromCatalog(catalog),
+    [catalog]
+  );
 
   const ratingsList = useMemo(() => {
     const list = visibleUsers.map((u) => {
@@ -143,7 +148,7 @@ export function TopSectionTab({
 
       const score = Math.round((earned + lost) * 10) / 10;
       const isHidden = u.id === currentUserId ? hideMyIncome : Boolean(u.hide_income);
-      const achs = computeUserAchievements(allUserMeets, monthPrefix);
+      const achs = computeUserAchievements(allUserMeets, monthPrefix, customAchievementTracks);
 
       return {
         user: u,
@@ -170,7 +175,7 @@ export function TopSectionTab({
       if (metric === 'avg_meet') return b.avgMeet - a.avgMeet;
       return b.total - a.total;
     });
-  }, [visibleUsers, filteredMeetings, meetings, plans, subTab, metric, currentUserId, hideMyIncome, monthPrefix]);
+  }, [visibleUsers, filteredMeetings, meetings, plans, subTab, metric, currentUserId, hideMyIncome, monthPrefix, customAchievementTracks]);
 
   const nominations = useMemo(() => {
     if (!visibleUsers.length) return [];

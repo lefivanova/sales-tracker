@@ -1407,6 +1407,7 @@ export default function SalesTrackerApp() {
             <ProfileAndEarningsTab
               profile={profile}
               meetings={meetings}
+              catalog={catalog}
               targetDateStr={targetDateStr}
               onOpenSchedule={() => setActiveTab('schedule')}
               onProfileUpdated={(patch) => setProfile((prev) => (prev ? { ...prev, ...patch } : prev))}
